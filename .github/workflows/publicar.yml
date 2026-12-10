@@ -1,0 +1,53 @@
+# Publica o CashFlow no GitHub Pages a cada push na main.
+#
+# Uma vez só, no GitHub: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+#
+# O scripts/versao.js atualiza o sw.js: é isso que faz os aparelhos de quem já usa o app
+# receberem a versão nova.
+
+name: Publicar no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Uma publicação por vez; a que já começou termina
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/versao.js
+      - name: Separar os arquivos do site
+        run: |
+          mkdir _site
+          cp -r index.html manifest.webmanifest sw.js css fonts img js _site/
+      - uses: actions/configure-pages@v6
+        # só lê a configuração do Pages; falha com uma mensagem clara se ele não estiver ligado
+      - uses: actions/upload-pages-artifact@v5
+
+  publicar:
+    needs: preparar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - id: publicacao
+        uses: actions/deploy-pages@v5

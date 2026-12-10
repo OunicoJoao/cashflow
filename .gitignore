@@ -1,0 +1,26 @@
+# Só vai para o GitHub o que o app precisa para funcionar e ser publicado.
+# O que está aqui continua no computador.
+
+# Documentação interna, testes e ferramentas de desenvolvimento
+/docs/
+/tests/
+/azure-pipelines.yml
+/eslint.config.js
+/package.json
+/package-lock.json
+/resultados-testes.xml
+node_modules/
+
+# Backups exportados pelo app: têm dados pessoais
+cashflow-*.json
+cashflow-*.csv
+coinn-*.json
+
+# Configurações locais e arquivos do sistema
+.claude/
+.vscode/
+.idea/
+.env*
+*.log
+.DS_Store
+Thumbs.db
