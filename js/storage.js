@@ -218,6 +218,18 @@ const Armazenamento = (function () {
         }
     }
 
+    // true se ninguém usou o app neste navegador: nenhum dado e nenhuma configuração salvos.
+    // Quem apagou tudo ("[]" salvo) ou usava a Coinn não é primeira vez.
+    function primeiraVez() {
+        try {
+            return [CHAVE_MOVIMENTACOES, CHAVE_CATEGORIAS, CHAVE_EVENTOS, CHAVE_NOTAS, CHAVE_CONFIGURACOES]
+                .every((chave) => ler(chave) === null);
+        } catch {
+            // Armazenamento bloqueado: a escolha não ficaria salva, e a tela apareceria sempre
+            return false;
+        }
+    }
+
     // Tamanho aproximado das movimentações salvas, em caracteres (≈ bytes).
     // Os navegadores costumam permitir cerca de 5 MB por site no localStorage.
     function tamanhoDasMovimentacoes() {
@@ -282,6 +294,7 @@ const Armazenamento = (function () {
         salvarBackup,
         carregarConfiguracoes,
         salvarConfiguracoes,
+        primeiraVez,
         carregarValoresVisiveis,
         salvarValoresVisiveis,
         carregarTema,

@@ -56,7 +56,7 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 - Excluiu, pagou, editou ou importou algo sem querer? O aviso que aparece traz o botão **Desfazer** por 10 segundos
 
 ### Do seu jeito
-- Nas **Configurações**, escolha entre quatro versões (Essencial, Finanças, Dia a dia ou Completo) ou ligue e desligue cada recurso. Desligar só esconde: nada é apagado
+- Na primeira abertura ou nas **Configurações**, escolha entre quatro versões (Essencial, Finanças, Dia a dia ou Completo) ou ligue e desligue cada recurso. Desligar só esconde: nada é apagado
 - Modo **claro** e **noturno**
 - Botão de olho para **ocultar os valores** em público
 

@@ -5481,3 +5481,22 @@ body.arrastando {
 .nota-card.arrastar-copia {
     list-style: none;
 }
+
+/* ---------- Boas-vindas (primeira abertura) ---------- */
+.boas-vindas-topo {
+    text-align: center;
+}
+
+.boas-vindas-icone {
+    font-size: 2.4rem;
+    line-height: 1.2;
+}
+
+.boas-vindas-topo .dialogo-texto {
+    margin-top: 4px;
+}
+
+.boas-vindas-privacidade {
+    text-align: center;
+    font-size: 0.85rem;
+}

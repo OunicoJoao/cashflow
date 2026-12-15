@@ -1061,6 +1061,23 @@
             </div>
         </form>
     </dialog>
+    <!-- Só na primeira vez que o app é aberto neste aparelho -->
+    <dialog id="dialogo-boas-vindas" class="dialogo" aria-labelledby="titulo-boas-vindas">
+        <form id="form-boas-vindas" class="dialogo-conteudo" novalidate>
+            <div class="boas-vindas-topo">
+                <span class="boas-vindas-icone" aria-hidden="true">💸</span>
+                <h2 id="titulo-boas-vindas">Boas-vindas ao CashFlow</h2>
+                <p class="dialogo-texto">Como você quer usar o app? Dá para mudar quando quiser nas Configurações.</p>
+            </div>
+            <!--Uma por predefinição, adicionadas via Javascript-->
+            <div id="boas-vindas-opcoes" class="config-predefinicoes"></div>
+            <p id="boas-vindas-inclui" class="dialogo-previa" aria-live="polite"></p>
+            <p class="dialogo-texto boas-vindas-privacidade">Sem cadastro: tudo o que você registra fica só neste aparelho.</p>
+            <div class="dialogo-botoes">
+                <button type="submit" id="btn-comecar">Começar</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="dialogo-configuracoes" class="dialogo" aria-labelledby="titulo-configuracoes">
         <div class="dialogo-conteudo">
             <div class="limites-topo">

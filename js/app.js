@@ -245,6 +245,11 @@ const menuDadosEl = document.getElementById("menu-dados");
 const btnExportarEl = document.getElementById("btn-exportar");
 const btnImportarEl = document.getElementById("btn-importar");
 const arquivoImportarEl = document.getElementById("arquivo-importar");
+const dialogoBoasVindasEl = document.getElementById("dialogo-boas-vindas");
+const formBoasVindasEl = document.getElementById("form-boas-vindas");
+const boasVindasOpcoesEl = document.getElementById("boas-vindas-opcoes");
+const boasVindasIncluiEl = document.getElementById("boas-vindas-inclui");
+const btnComecarEl = document.getElementById("btn-comecar");
 const btnConfiguracoesEl = document.getElementById("btn-configuracoes");
 const dialogoConfiguracoesEl = document.getElementById("dialogo-configuracoes");
 const configAtualEl = document.getElementById("config-atual");
@@ -643,6 +648,19 @@ btnDadosEl.addEventListener("click", alternarMenuDados);
 btnExportarEl.addEventListener("click", abrirExportar);
 btnImportarEl.addEventListener("click", () => arquivoImportarEl.click());
 arquivoImportarEl.addEventListener("change", abrirImportar);
+boasVindasOpcoesEl.addEventListener("click", (evento) => {
+    const cartao = evento.target.closest("[data-predefinicao]");
+    if (cartao) marcarBoasVindas(cartao.dataset.predefinicao);
+});
+formBoasVindasEl.addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    dialogoBoasVindasEl.close();
+});
+// Vale também para quem fecha com Esc: fica a versão que estava marcada
+dialogoBoasVindasEl.addEventListener("close", () => {
+    const { predefinicao } = boasVindasOpcoesEl.querySelector('[aria-pressed="true"]').dataset;
+    mudarConfiguracoes(Recursos.usarPredefinicao(configuracoes, predefinicao));
+});
 btnConfiguracoesEl.addEventListener("click", abrirConfiguracoes);
 configPredefinicoesEl.addEventListener("click", (evento) => {
     const cartao = evento.target.closest("[data-predefinicao]");
@@ -827,6 +845,7 @@ atualizarSeletoresCategoria();
 atualizarOpcoesRecorrencia();
 atualizarOpcaoPaga();
 atualizarTela();
+if (Armazenamento.primeiraVez()) abrirBoasVindas();
 
 // A situação das contas depende do dia (vence hoje, atrasada): se o dia mudar com a
 // página aberta, a tela se atualiza sozinha
@@ -4375,6 +4394,23 @@ function ligado(id) {
 // "Alimentação › Mercado", ou "" com as categorias desligadas
 function rotuloDaCategoria(mov) {
     return ligado("categorias") ? Regras.rotuloCategoria(mov) : "";
+}
+
+// Primeira abertura: escolher uma das versões, com a Completa já marcada
+function abrirBoasVindas() {
+    boasVindasOpcoesEl.replaceChildren(...Recursos.PREDEFINICOES.map((item) => criarCartaoDaPredefinicao(item, false)));
+    marcarBoasVindas("completo");
+    dialogoBoasVindasEl.showModal();
+    btnComecarEl.focus();
+}
+
+function marcarBoasVindas(id) {
+    boasVindasOpcoesEl.querySelectorAll("[data-predefinicao]").forEach((cartao) => {
+        cartao.setAttribute("aria-pressed", String(cartao.dataset.predefinicao === id));
+    });
+    const { ligados } = Recursos.PREDEFINICOES.find((item) => item.id === id);
+    const extras = Recursos.LISTA.filter((recurso) => ligados.includes(recurso.id)).map((recurso) => recurso.nome);
+    boasVindasIncluiEl.replaceChildren(criarLinhaDeTexto(["Saldo", "Contas a pagar", "Histórico", ...extras]));
 }
 
 function abrirConfiguracoes() {
