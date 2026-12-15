@@ -417,6 +417,20 @@
                 <span class="chave movimentacoes"></span>Movimentações do dia (abre o Mensal)
             </p>
 
+            <!-- Excluir vários: só aparece se há eventos. Ao selecionar, vira a barra de seleção -->
+            <div id="agenda-ferramentas" class="agenda-ferramentas" hidden>
+                <button type="button" id="btn-selecionar-eventos" class="btn-secundario">Selecionar</button>
+                <button type="button" id="btn-limpar-agenda" class="btn-secundario btn-limpar-agenda">Limpar...</button>
+            </div>
+            <div id="agenda-selecao" class="barra-selecao" hidden>
+                <span id="agenda-selecao-resumo" class="selecao-resumo" aria-live="polite"></span>
+                <div class="barra-selecao-acoes">
+                    <button type="button" id="btn-selecionar-tela" class="btn-link">Selecionar o mês</button>
+                    <button type="button" id="btn-cancelar-eventos" class="btn-link">Cancelar</button>
+                    <button type="button" id="btn-excluir-eventos" class="btn-excluir-selecionadas">Excluir</button>
+                </div>
+            </div>
+
             <!-- Quadro do mês, colunas da semana ou lista do dia: montado pelo app.js -->
             <div id="agenda-conteudo" class="agenda-conteudo"></div>
         </section>
@@ -980,6 +994,48 @@
     </dialog>
 
     <!-- Editar ou excluir uma movimentação recorrente: só esta ou esta e as próximas -->
+    <dialog id="dialogo-limpar-agenda" class="dialogo dialogo-pequeno" aria-labelledby="titulo-limpar-agenda">
+        <form id="form-limpar-agenda" class="dialogo-conteudo" novalidate>
+            <div class="limites-topo">
+                <div>
+                    <h2 id="titulo-limpar-agenda">Limpar a agenda</h2>
+                    <p class="dialogo-texto">Exclui os eventos do período. As movimentações não mudam.</p>
+                </div>
+                <button type="button" class="btn-acao btn-x" data-fechar aria-label="Fechar" title="Fechar">×</button>
+            </div>
+
+            <div class="form-grupo limpar-agenda-data">
+                <label for="limpar-agenda-data">Data</label>
+                <input type="date" id="limpar-agenda-data">
+            </div>
+            <fieldset class="dialogo-opcoes">
+                <legend>O que limpar</legend>
+                <label class="opcao-radio">
+                    <input type="radio" name="limpar-agenda" value="dia">
+                    <span>O dia <small></small></span>
+                </label>
+                <label class="opcao-radio">
+                    <input type="radio" name="limpar-agenda" value="semana">
+                    <span>A semana <small></small></span>
+                </label>
+                <label class="opcao-radio">
+                    <input type="radio" name="limpar-agenda" value="mes">
+                    <span>O mês <small></small></span>
+                </label>
+                <label class="opcao-radio">
+                    <input type="radio" name="limpar-agenda" value="tudo">
+                    <span>Tudo <small></small></span>
+                </label>
+            </fieldset>
+            <p id="limpar-agenda-alerta" class="dialogo-alerta"></p>
+            <p id="limpar-agenda-erro" class="mensagem-erro" role="alert" hidden></p>
+
+            <div class="dialogo-botoes">
+                <button type="button" class="btn-cancelar" data-fechar>Cancelar</button>
+                <button type="submit" id="btn-confirmar-limpar-agenda" class="perigo">Excluir</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="dialogo-extrato" class="dialogo dialogo-extrato" aria-labelledby="titulo-extrato">
         <form id="form-extrato" class="dialogo-conteudo" novalidate>
             <div class="limites-topo">

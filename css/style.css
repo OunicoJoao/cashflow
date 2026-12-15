@@ -5149,3 +5149,57 @@ button[type="submit"]:active {
         gap: 6px 10px;
     }
 }
+
+/* ---------- Agenda: excluir vários e limpar ---------- */
+.agenda-ferramentas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.agenda-ferramentas[hidden] {
+    display: none;
+}
+
+.btn-limpar-agenda,
+.btn-limpar-agenda:hover,
+.btn-limpar-agenda:focus-visible {
+    color: var(--perigo);
+}
+
+.btn-excluir-selecionadas:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.agenda-evento.selecionavel {
+    cursor: pointer;
+}
+
+.agenda-chip.selecionado,
+.agenda-evento.selecionado {
+    outline: 2px solid var(--cor-selecao);
+    outline-offset: 1px;
+}
+
+.agenda-chip.selecionado::before {
+    content: "✓ ";
+    font-weight: 700;
+}
+
+.agenda-evento .btn-selecionar-evento {
+    border-radius: 8px;
+    border-color: var(--borda-hover);
+    background-color: var(--superficie);
+    color: transparent;
+}
+
+.agenda-evento.selecionado .btn-selecionar-evento {
+    border-color: var(--cor-selecao);
+    background-color: var(--cor-selecao);
+    color: var(--superficie);
+}
+
+.dialogo .limpar-agenda-data {
+    margin-bottom: 0;
+}

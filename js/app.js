@@ -308,6 +308,20 @@ const notaBlocosEl = document.getElementById("nota-blocos");
 const agendaEl = document.getElementById("agenda");
 const agendaTituloEl = document.getElementById("agenda-titulo");
 const agendaConteudoEl = document.getElementById("agenda-conteudo");
+const agendaFerramentasEl = document.getElementById("agenda-ferramentas");
+const btnSelecionarEventosEl = document.getElementById("btn-selecionar-eventos");
+const btnLimparAgendaEl = document.getElementById("btn-limpar-agenda");
+const agendaSelecaoEl = document.getElementById("agenda-selecao");
+const agendaSelecaoResumoEl = document.getElementById("agenda-selecao-resumo");
+const btnSelecionarTelaEl = document.getElementById("btn-selecionar-tela");
+const btnCancelarEventosEl = document.getElementById("btn-cancelar-eventos");
+const btnExcluirEventosEl = document.getElementById("btn-excluir-eventos");
+const dialogoLimparAgendaEl = document.getElementById("dialogo-limpar-agenda");
+const formLimparAgendaEl = document.getElementById("form-limpar-agenda");
+const limparAgendaDataEl = document.getElementById("limpar-agenda-data");
+const limparAgendaAlertaEl = document.getElementById("limpar-agenda-alerta");
+const limparAgendaErroEl = document.getElementById("limpar-agenda-erro");
+const btnConfirmarLimparAgendaEl = document.getElementById("btn-confirmar-limpar-agenda");
 const agendaVisoesEl = document.querySelector(".agenda-visoes");
 const btnAgendaAnteriorEl = document.getElementById("btn-agenda-anterior");
 const btnAgendaProximoEl = document.getElementById("btn-agenda-proximo");
@@ -470,6 +484,10 @@ let importacao = null;
 // e o id do evento aberto no card (null = novo evento)
 let eventos = Agenda.lerEventos(Armazenamento.carregarEventos());
 let visaoAgenda = Agenda.VISAO.MES;
+
+// Ids dos eventos marcados para excluir, ou null fora do modo de seleção.
+// A seleção continua ao trocar de mês, semana ou dia.
+let eventosSelecionados = null;
 let dataAgenda = hoje();
 let idEventoEmEdicao = null;
 
@@ -665,6 +683,16 @@ agendaVisoesEl.addEventListener("click", (evento) => {
 });
 btnNovoEventoEl.addEventListener("click", () => abrirEvento({ data: dataAgenda }));
 agendaConteudoEl.addEventListener("click", tratarCliqueNaAgenda);
+btnSelecionarEventosEl.addEventListener("click", () => mudarSelecaoDeEventos(new Set()));
+btnCancelarEventosEl.addEventListener("click", () => mudarSelecaoDeEventos(null));
+btnSelecionarTelaEl.addEventListener("click", selecionarEventosDaTela);
+btnExcluirEventosEl.addEventListener("click", excluirEventosSelecionados);
+document.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape" && eventosSelecionados && menuDadosEl.hidden && !algumDialogoAberto()) mudarSelecaoDeEventos(null);
+});
+btnLimparAgendaEl.addEventListener("click", abrirLimparAgenda);
+formLimparAgendaEl.addEventListener("input", atualizarLimparAgenda);
+formLimparAgendaEl.addEventListener("submit", confirmarLimparAgenda);
 formEventoEl.addEventListener("submit", salvarEvento);
 btnExcluirEventoEl.addEventListener("click", excluirEventoAberto);
 eventoTituloEl.addEventListener("input", atualizarContadoresEvento);
@@ -2045,6 +2073,7 @@ function trocarVisao(evento) {
         mesVisao = mesDeHoje(); // ao entrar na visão mensal, começa no mês de hoje
         limparPeriodo();
     }
+    eventosSelecionados = null;
     if (visao === VISAO.AGENDA) dataAgenda = hoje(); // a agenda também abre em hoje
     Graficos.esconderDica();
     reiniciarPaginacao();
@@ -4524,6 +4553,7 @@ function atualizarAgenda() {
     const eventosPorDia = Agenda.agruparPorDia(eventos, intervalo);
     const movimentacoesPorDia = Agenda.agruparPorDia(movimentacoes, intervalo);
 
+    atualizarSelecaoDeEventos();
     agendaConteudoEl.dataset.visao = visaoAgenda;
     if (visaoAgenda === Agenda.VISAO.MES) {
         agendaConteudoEl.replaceChildren(desenharMesAgenda(eventosPorDia, movimentacoesPorDia));
@@ -4561,12 +4591,13 @@ function criarChipEvento(evento) {
     botao.type = "button";
     botao.className = `agenda-chip ${evento.prioridade}`;
     if (evento.concluido) botao.classList.add("concluido");
-    botao.dataset.acao = "editar-evento";
+    botao.dataset.acao = eventosSelecionados ? "selecionar-evento" : "editar-evento";
     botao.dataset.id = evento.id;
     botao.textContent = evento.titulo;
     const nome = `${Agenda.NOME_PRIORIDADE[evento.prioridade]}${evento.concluido ? ", concluído" : ""}`;
     botao.title = [`${evento.titulo} (${nome})`, evento.serie && textoDaSerie(evento.serie), evento.descricao].filter(Boolean).join("\n");
-    botao.setAttribute("aria-label", `${evento.titulo}, ${nome.toLowerCase()}. Abrir evento`);
+    botao.setAttribute("aria-label", `${evento.titulo}, ${nome.toLowerCase()}. ${eventosSelecionados ? "Selecionar" : "Abrir evento"}`);
+    if (eventosSelecionados) marcarSelecao(botao, botao, evento.id);
     return botao;
 }
 
@@ -4786,11 +4817,141 @@ function desenharDiaAgenda(doDia, movs) {
         principal.className = "agenda-evento-principal";
         principal.append(concluir, info);
 
-        li.append(principal, acoes);
+        if (eventosSelecionados) {
+            // Selecionando: o evento inteiro é clicável, e o botão redondo marca em vez de concluir
+            li.dataset.acao = "selecionar-evento";
+            li.dataset.id = evento.id;
+            concluir.className = "btn-concluir btn-selecionar-evento";
+            concluir.dataset.acao = "selecionar-evento";
+            concluir.title = "Selecionar";
+            concluir.setAttribute("aria-label", `Selecionar ${evento.titulo}`);
+            marcarSelecao(li, concluir, evento.id);
+            li.append(principal);
+        } else li.append(principal, acoes);
         lista.append(li);
     });
     partes.push(lista);
     return partes;
+}
+
+// ---------- Agenda: excluir vários e limpar ----------
+
+function mudarSelecaoDeEventos(selecao) {
+    eventosSelecionados = selecao;
+    atualizarAgenda();
+}
+
+function marcarSelecao(elemento, botao, id) {
+    const marcado = eventosSelecionados.has(id);
+    elemento.classList.add("selecionavel");
+    elemento.classList.toggle("selecionado", marcado);
+    botao.setAttribute("aria-pressed", String(marcado));
+}
+
+function atualizarSelecaoDeEventos() {
+    if (eventos.length === 0) eventosSelecionados = null;
+    // Um evento que deixou de existir (ex.: desfazer) sai da seleção
+    if (eventosSelecionados) {
+        eventosSelecionados = new Set(eventos.filter((item) => eventosSelecionados.has(item.id)).map((item) => item.id));
+    }
+    agendaFerramentasEl.hidden = eventos.length === 0 || Boolean(eventosSelecionados);
+    agendaSelecaoEl.hidden = !eventosSelecionados;
+    if (!eventosSelecionados) return;
+
+    const quantidade = eventosSelecionados.size;
+    agendaSelecaoResumoEl.textContent = quantidade
+        ? textoQuantidade(quantidade, "evento selecionado", "eventos selecionados")
+        : "Clique nos eventos que quer excluir";
+    btnExcluirEventosEl.disabled = quantidade === 0;
+    btnExcluirEventosEl.textContent = quantidade ? `Excluir ${quantidade}` : "Excluir";
+    btnSelecionarTelaEl.textContent = { mes: "Selecionar o mês", semana: "Selecionar a semana", dia: "Selecionar o dia" }[visaoAgenda];
+    btnSelecionarTelaEl.hidden = eventosDaTela().every((item) => eventosSelecionados.has(item.id));
+}
+
+function eventosDaTela() {
+    return Agenda.eventosDoEscopo(eventos, dataAgenda, visaoAgenda);
+}
+
+function alternarSelecaoDoEvento(id) {
+    if (!eventosSelecionados.delete(id)) eventosSelecionados.add(id);
+    atualizarAgenda();
+    agendaConteudoEl.querySelector(`button[data-acao="selecionar-evento"][data-id="${id}"]`)?.focus({ preventScroll: true });
+}
+
+function selecionarEventosDaTela() {
+    mudarSelecaoDeEventos(new Set([...eventosSelecionados, ...eventosDaTela().map((item) => item.id)]));
+}
+
+// Grava a agenda sem esses eventos; devolve false se não deu
+function tirarEventos(ids) {
+    const antes = fotografarDados();
+    const novaLista = Agenda.excluirEventos(eventos, ids);
+    if (!Armazenamento.salvarEventos(novaLista)) return false;
+    eventos = novaLista;
+    eventosSelecionados = null;
+    atualizarAgenda();
+    mostrarAvisoComDesfazer(ids.size === 1 ? "1 evento excluído." : `${ids.size} eventos excluídos.`, antes);
+    return true;
+}
+
+async function excluirEventosSelecionados() {
+    const escolhidos = eventos.filter((item) => eventosSelecionados.has(item.id)).sort((a, b) => a.data.localeCompare(b.data));
+    if (escolhidos.length === 0) return;
+    const confirmou = await confirmar({
+        tipo: TIPO_CONFIRMACAO.EXCLUIR,
+        titulo: escolhidos.length === 1 ? "Excluir o evento selecionado?" : `Excluir os ${escolhidos.length} eventos selecionados?`,
+        texto: "Eles saem da agenda. As movimentações não mudam.",
+        lista: escolhidos.map((item) => `${item.titulo} · ${Regras.formatarData(item.data)}`),
+        alerta: ALERTA_EXCLUSAO,
+        botao: escolhidos.length === 1 ? "Excluir" : `Excluir ${escolhidos.length}`
+    });
+    if (!confirmou) return;
+    if (!tirarEventos(new Set(escolhidos.map((item) => item.id)))) {
+        mostrarAviso("Não foi possível excluir. Verifique se o navegador permite armazenamento local.", "erro");
+    }
+}
+
+// Abre já com o período que está na tela
+function abrirLimparAgenda() {
+    limparAgendaDataEl.value = dataAgenda;
+    formLimparAgendaEl.querySelector(`[name="limpar-agenda"][value="${visaoAgenda}"]`).checked = true;
+    limparAgendaAlertaEl.textContent = ALERTA_EXCLUSAO;
+    atualizarLimparAgenda();
+    dialogoLimparAgendaEl.showModal();
+}
+
+function eventosParaLimpar() {
+    const escopo = formLimparAgendaEl.querySelector('[name="limpar-agenda"]:checked').value;
+    return Agenda.eventosDoEscopo(eventos, limparAgendaDataEl.value, escopo);
+}
+
+function atualizarLimparAgenda() {
+    const data = limparAgendaDataEl.value;
+    const valida = Agenda.dataValida(data);
+    formLimparAgendaEl.querySelectorAll('[name="limpar-agenda"]').forEach((radio) => {
+        const tudo = radio.value === Agenda.ESCOPO_TUDO;
+        const quantidade = textoQuantidade(Agenda.eventosDoEscopo(eventos, data, radio.value).length, "evento", "eventos");
+        let periodo = "Escolha uma data";
+        if (tudo) periodo = "Todos os eventos, de qualquer data";
+        else if (valida) periodo = Agenda.descreverVisao(data, radio.value);
+        radio.parentElement.querySelector("small").textContent = tudo || valida ? `${periodo} · ${quantidade}` : periodo;
+    });
+    limparAgendaErroEl.hidden = true;
+    const total = eventosParaLimpar().length;
+    btnConfirmarLimparAgendaEl.disabled = total === 0;
+    btnConfirmarLimparAgendaEl.textContent = total ? `Excluir ${textoQuantidade(total, "evento", "eventos")}` : "Nada para excluir";
+}
+
+function confirmarLimparAgenda(evento) {
+    evento.preventDefault();
+    const ids = new Set(eventosParaLimpar().map((item) => item.id));
+    if (ids.size === 0) return;
+    if (!tirarEventos(ids)) {
+        limparAgendaErroEl.textContent = "Não foi possível excluir. Verifique se o navegador permite armazenamento local.";
+        limparAgendaErroEl.hidden = false;
+        return;
+    }
+    dialogoLimparAgendaEl.close();
 }
 
 function tratarCliqueNaAgenda(evento) {
@@ -4805,7 +4966,10 @@ function tratarCliqueNaAgenda(evento) {
     case "dia-vazio":
         // No celular os eventos são bolinhas: tocar no dia abre o dia
         if (telaEstreita.matches) abrirDiaNaAgenda(data);
-        else abrirEvento({ data });
+        else if (!eventosSelecionados) abrirEvento({ data });
+        break;
+    case "selecionar-evento":
+        alternarSelecaoDoEvento(Number(alvo.dataset.id));
         break;
     case "novo-evento":
         abrirEvento({ data });

@@ -344,6 +344,23 @@ const Agenda = (function () {
         return lista.filter((evento) => evento.id !== id);
     }
 
+    // ids: Set com os eventos que saem
+    function excluirEventos(lista, ids) {
+        return lista.filter((evento) => !ids.has(evento.id));
+    }
+
+    // Eventos de um dia, da semana (domingo a sábado) ou do mês dessa data, ou todos ("tudo").
+    // O mês aqui é só o mês: os dias vizinhos que completam o quadro não entram.
+    const ESCOPO_TUDO = "tudo";
+
+    function eventosDoEscopo(lista, data, escopo) {
+        if (escopo === ESCOPO_TUDO) return lista;
+        if (!dataValida(data)) return [];
+        if (escopo === VISAO.MES) return lista.filter((evento) => evento.data.slice(0, 7) === data.slice(0, 7));
+        const { inicio, fim } = intervaloDaVisao(data, escopo);
+        return lista.filter((evento) => evento.data >= inicio && evento.data <= fim);
+    }
+
     // Urgentes primeiro, depois importantes e comuns; no empate, a ordem em que foram criados
     // Pendentes antes dos concluídos (o que já foi feito vai para o fim do dia)
     function ordenarDoDia(eventos) {
@@ -491,6 +508,9 @@ const Agenda = (function () {
         adicionarEvento,
         editarEvento,
         excluirEvento,
+        excluirEventos,
+        ESCOPO_TUDO,
+        eventosDoEscopo,
         alternarConclusao,
         avancar,
         validarRepeticao,
