@@ -4611,8 +4611,15 @@ button[type="submit"]:active {
     }
 }
 
-/* Telas muito estreitas: com o botão "Instalar", o nome dá lugar aos botões (o ícone continua) */
+/* Sem espaço para os botões, o nome dá lugar a eles (o ícone continua) */
 @media (max-width: 350px) {
+    .logo h1 {
+        display: none;
+    }
+}
+
+/* Com o botão "Instalar" aparecendo são cinco botões */
+@media (max-width: 460px) {
     .topbar-conteudo:has(#btn-instalar:not([hidden])) .logo h1 {
         display: none;
     }
@@ -5202,4 +5209,191 @@ button[type="submit"]:active {
 
 .dialogo .limpar-agenda-data {
     margin-bottom: 0;
+}
+
+/* ---------- Configurações ---------- */
+
+/* Recurso desligado: some da tela, mas os dados continuam guardados */
+.sem-categorias [data-recurso="categorias"],
+.sem-limites [data-recurso="limites"],
+.sem-repetir [data-recurso="repetir"],
+.sem-relatorios [data-recurso="relatorios"],
+.sem-extrato [data-recurso="extrato"],
+.sem-calculadora [data-recurso="calculadora"],
+.sem-agenda [data-recurso="agenda"],
+.sem-notas [data-recurso="notas"] {
+    display: none !important;
+}
+
+.config-titulo {
+    margin-bottom: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--texto-forte);
+}
+
+.config-atual {
+    margin-left: 4px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background-color: var(--destaque);
+    color: var(--texto-sobre-destaque);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.config-predefinicoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.config-predefinicao {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border: 2px solid var(--borda);
+    border-radius: 12px;
+    background-color: var(--superficie);
+    color: var(--texto-forte);
+    font-family: inherit;
+    font-size: 0.95rem;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.config-predefinicao:hover {
+    border-color: var(--borda-hover);
+    transform: translateY(-2px);
+}
+
+.config-predefinicao[aria-pressed="true"] {
+    border-color: var(--destaque);
+    background-color: var(--destaque-fundo);
+}
+
+.config-predefinicao:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--foco-anel);
+}
+
+.config-predefinicao small,
+.config-linha small {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--texto-suave);
+}
+
+.config-recursos {
+    margin-top: 8px;
+    list-style: none;
+}
+
+.config-linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0;
+    padding: 10px 4px;
+    border-top: 1px solid var(--borda);
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--texto-forte);
+    cursor: pointer;
+}
+
+.config-preferencias {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.config-preferencias .form-grupo {
+    margin-bottom: 0;
+}
+
+/* Caixa de seleção com cara de interruptor */
+.interruptor {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 44px;
+    height: 24px;
+    margin: 0;
+    border-radius: 999px;
+    background-color: var(--borda-hover);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.interruptor::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background-color: #FFFFFF;
+    transition: transform 0.2s ease;
+}
+
+.interruptor:checked {
+    background-color: var(--cor-selecao);
+}
+
+.interruptor:checked::after {
+    transform: translateX(20px);
+}
+
+.interruptor:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--foco-anel);
+}
+
+@media (max-width: 420px) {
+    .config-preferencias {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* A janela é comprida: o título e o × continuam à vista ao rolar */
+#dialogo-configuracoes .limites-topo {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: -24px -24px 0;
+    padding: 24px 24px 12px;
+    background-color: var(--superficie-base);
+}
+
+@media (max-width: 480px) {
+    #dialogo-configuracoes .limites-topo {
+        margin: -20px -16px 0;
+        padding: 20px 16px 12px;
+    }
+}
+
+/* Barra de rolagem fina, como a do histórico. O trilho não encosta nos cantos arredondados */
+#dialogo-configuracoes::-webkit-scrollbar {
+    width: 8px;
+}
+
+#dialogo-configuracoes::-webkit-scrollbar-track {
+    margin-block: 18px;
+    background-color: transparent;
+}
+
+#dialogo-configuracoes::-webkit-scrollbar-thumb {
+    background-color: var(--borda-hover);
+    border-radius: 4px;
+}
+
+#dialogo-configuracoes::-webkit-scrollbar-thumb:hover {
+    background-color: var(--texto-suave);
 }

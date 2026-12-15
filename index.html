@@ -22,7 +22,14 @@
          storage.js carrega sem "defer" para o tema ser aplicado antes de a página aparecer
          (senão a página piscaria no tema claro antes de ficar noturna). -->
     <script src="js/storage.js"></script>
-    <script>document.documentElement.dataset.tema = Armazenamento.carregarTema();</script>
+    <script src="js/recursos.js"></script>
+    <script>
+        document.documentElement.dataset.tema = Armazenamento.carregarTema();
+        // Os recursos desligados nas Configurações já somem antes de a página aparecer
+        Recursos.ler(Armazenamento.carregarConfiguracoes()).desligados.forEach(function (id) {
+            document.documentElement.classList.add("sem-" + id);
+        });
+    </script>
     <script src="js/regras.js" defer></script>
     <script src="js/relatorios.js" defer></script>
     <script src="js/graficos.js" defer></script>
@@ -88,6 +95,15 @@
                     </svg>
                 </button>
 
+                <!-- Configurações: o que aparece no app -->
+                <button type="button" id="btn-configuracoes" class="btn-topbar" aria-label="Configurações" title="Configurações">
+                    <svg class="icone" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/>
+                        <path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/>
+                        <path d="M4 18h9"/><path d="M17 18h3"/><circle cx="15" cy="18" r="2"/>
+                    </svg>
+                </button>
+
                 <!-- Exportar / importar dados -->
                 <div class="menu-dados">
                     <button type="button" id="btn-dados" class="btn-topbar btn-dados"
@@ -119,7 +135,7 @@
                                 <small>Junta um arquivo do CashFlow aos seus dados ou substitui</small>
                             </span>
                         </button>
-                        <button type="button" id="btn-importar-extrato" class="menu-item">
+                        <button type="button" id="btn-importar-extrato" class="menu-item" data-recurso="extrato">
                             <svg class="icone" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M3 10l9-6 9 6"/><path d="M5 10v8"/><path d="M10 10v8"/><path d="M14 10v8"/><path d="M19 10v8"/><path d="M3 21h18"/>
                             </svg>
@@ -163,13 +179,13 @@
             <div class="visao-abas" role="group" aria-label="Visão do saldo">
                 <button type="button" class="visao-aba" data-visao="geral" aria-pressed="true">Geral</button>
                 <button type="button" class="visao-aba" data-visao="mensal" aria-pressed="false">Mensal</button>
-                <button type="button" class="visao-aba" data-visao="agenda" aria-pressed="false">Agenda</button>
-                <button type="button" class="visao-aba" data-visao="notas" aria-pressed="false">Notas</button>
-                <button type="button" class="visao-aba" data-visao="relatorios" aria-pressed="false">Relatórios</button>
+                <button type="button" class="visao-aba" data-visao="agenda" data-recurso="agenda" aria-pressed="false">Agenda</button>
+                <button type="button" class="visao-aba" data-visao="notas" data-recurso="notas" aria-pressed="false">Notas</button>
+                <button type="button" class="visao-aba" data-visao="relatorios" data-recurso="relatorios" aria-pressed="false">Relatórios</button>
             </div>
 
             <!-- Calculadora: abre ao lado das abas e continua aberta enquanto a pessoa usa a página -->
-            <div class="calculadora">
+            <div class="calculadora" data-recurso="calculadora">
                 <button type="button" id="btn-calculadora" class="btn-topbar" aria-expanded="false"
                         aria-controls="calculadora-painel" aria-label="Calculadora" title="Calculadora">
                     <svg class="icone" viewBox="0 0 24 24" aria-hidden="true">
@@ -257,7 +273,7 @@
         </section>
 
         <!-- Limite de gastos por categoria no mês: só aparece na visão mensal -->
-        <section id="limites" class="limites" aria-labelledby="titulo-limites" hidden>
+        <section id="limites" class="limites" data-recurso="limites" aria-labelledby="titulo-limites" hidden>
             <div class="limites-cabecalho">
                 <h2 id="titulo-limites">Limites do mês</h2>
                 <button type="button" id="btn-definir-limites" class="btn-secundario">Definir limites</button>
@@ -336,12 +352,12 @@
                         <h3 id="titulo-destaques">Destaques</h3>
                         <dl id="relatorio-destaques" class="relatorio-informacoes"></dl>
                     </section>
-                    <section class="relatorio-bloco" aria-labelledby="titulo-cat-saidas">
+                    <section class="relatorio-bloco" aria-labelledby="titulo-cat-saidas" data-recurso="categorias">
                         <h3 id="titulo-cat-saidas">Saídas por categoria</h3>
                         <ol id="relatorio-categorias-saidas"></ol>
                         <p id="relatorio-categorias-saidas-vazio" class="relatorio-nota" hidden>Nenhuma saída no período.</p>
                     </section>
-                    <section class="relatorio-bloco" aria-labelledby="titulo-cat-entradas">
+                    <section class="relatorio-bloco" aria-labelledby="titulo-cat-entradas" data-recurso="categorias">
                         <h3 id="titulo-cat-entradas">Entradas por categoria</h3>
                         <ol id="relatorio-categorias-entradas"></ol>
                         <p id="relatorio-categorias-entradas-vazio" class="relatorio-nota" hidden>Nenhuma entrada no período.</p>
@@ -524,13 +540,13 @@
                             <option value="todos">Todos os meses</option>
                         </select>
                     </div>
-                    <div class="filtro">
+                    <div class="filtro" data-recurso="categorias">
                         <label for="filtro-categoria">Categoria</label>
                         <select id="filtro-categoria">
                             <!--Opções de categoria adicionadas via Javascript (só as que estão em uso)-->
                         </select>
                     </div>
-                    <div class="filtro">
+                    <div class="filtro" data-recurso="categorias">
                         <label for="filtro-subcategoria">Subcategoria</label>
                         <!-- Só fica ativo depois de escolher uma categoria -->
                         <select id="filtro-subcategoria" disabled>
@@ -614,7 +630,7 @@
 
                     <!-- Categoria e subcategoria: escolhidas no gerenciador de categorias (botão "Selecionar"),
                          onde também dá para criar, renomear e excluir -->
-                    <div class="form-linha seletores-categoria">
+                    <div class="form-linha seletores-categoria" data-recurso="categorias">
                         <div class="form-grupo">
                             <div class="label-linha">
                                 <span class="rotulo-campo" id="rotulo-categoria">Categoria</span>
@@ -709,7 +725,7 @@
                     </div>
 
                     <!-- Recorrência: só ao registrar uma movimentação nova -->
-                    <div id="opcao-repetir-grupo" class="form-opcoes">
+                    <div id="opcao-repetir-grupo" class="form-opcoes" data-recurso="repetir">
                         <label class="opcao-check">
                             <input type="checkbox" id="repetir">
                             <span>
@@ -1035,6 +1051,51 @@
                 <button type="submit" id="btn-confirmar-limpar-agenda" class="perigo">Excluir</button>
             </div>
         </form>
+    </dialog>
+    <dialog id="dialogo-configuracoes" class="dialogo" aria-labelledby="titulo-configuracoes">
+        <div class="dialogo-conteudo">
+            <div class="limites-topo">
+                <div>
+                    <h2 id="titulo-configuracoes">Configurações</h2>
+                    <p class="dialogo-texto">Deixe o CashFlow do seu jeito. As mudanças valem na hora, e desligar só esconde: nada é apagado.</p>
+                </div>
+                <button type="button" class="btn-acao btn-x" data-fechar aria-label="Fechar" title="Fechar">×</button>
+            </div>
+
+            <section aria-labelledby="titulo-predefinicoes">
+                <h3 id="titulo-predefinicoes" class="config-titulo">Versão <span id="config-atual" class="config-atual" aria-live="polite"></span></h3>
+                <!--Uma por predefinição, adicionadas via Javascript-->
+                <div id="config-predefinicoes" class="config-predefinicoes"></div>
+            </section>
+
+            <section aria-labelledby="titulo-recursos">
+                <h3 id="titulo-recursos" class="config-titulo">Recursos</h3>
+                <p class="dialogo-texto">O saldo, as entradas, as contas a pagar, o histórico e o backup estão sempre ligados.</p>
+                <!--Um por recurso, adicionados via Javascript-->
+                <ul id="config-recursos" class="config-recursos"></ul>
+            </section>
+
+            <section aria-labelledby="titulo-preferencias">
+                <h3 id="titulo-preferencias" class="config-titulo">Preferências</h3>
+                <div class="config-preferencias">
+                    <div class="form-grupo">
+                        <label for="config-tema">Tema</label>
+                        <select id="config-tema">
+                            <option value="claro">Claro</option>
+                            <option value="escuro">Noturno</option>
+                        </select>
+                    </div>
+                    <div class="form-grupo">
+                        <label for="config-aba">Abrir o app na aba</label>
+                        <select id="config-aba"></select>
+                    </div>
+                </div>
+                <label class="config-linha">
+                    <span>Ocultar os valores ao abrir <small>O app sempre abre com o olho fechado. Para ver, clique no olho.</small></span>
+                    <input type="checkbox" role="switch" id="config-ocultar" class="interruptor">
+                </label>
+            </section>
+        </div>
     </dialog>
     <dialog id="dialogo-extrato" class="dialogo dialogo-extrato" aria-labelledby="titulo-extrato">
         <form id="form-extrato" class="dialogo-conteudo" novalidate>

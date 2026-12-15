@@ -16,6 +16,7 @@
  * Aba Notas: cards das notas e a página de cada uma, que salva sozinha (o editor fica em editor-notas.js).
  * Aba Relatórios: números do período, gráficos de entradas, saídas e saldo por mês,
  * categorias, destaques, tabela mês a mês, planilha CSV e impressão.
+ * Configurações: ligar e desligar recursos (só esconde; as regras ficam em recursos.js).
  * Importar extrato do banco: conferir e escolher o que entra (a leitura do arquivo fica em extrato.js).
  * Calculadora: painel ao lado das abas (as contas ficam em calculadora.js).
  * Aplicativo instalável (pwa.js): botão "Instalar", aviso de versão nova e lembrete de backup.
@@ -29,7 +30,7 @@
  * - O acesso aos dados fica em storage.js.
  */
 
-/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Calculadora, Extrato, Pwa, Armazenamento */
+/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Calculadora, Extrato, Recursos, Pwa, Armazenamento */
 
 // ---------- Constantes ----------
 
@@ -244,6 +245,14 @@ const menuDadosEl = document.getElementById("menu-dados");
 const btnExportarEl = document.getElementById("btn-exportar");
 const btnImportarEl = document.getElementById("btn-importar");
 const arquivoImportarEl = document.getElementById("arquivo-importar");
+const btnConfiguracoesEl = document.getElementById("btn-configuracoes");
+const dialogoConfiguracoesEl = document.getElementById("dialogo-configuracoes");
+const configAtualEl = document.getElementById("config-atual");
+const configPredefinicoesEl = document.getElementById("config-predefinicoes");
+const configRecursosEl = document.getElementById("config-recursos");
+const configTemaEl = document.getElementById("config-tema");
+const configAbaEl = document.getElementById("config-aba");
+const configOcultarEl = document.getElementById("config-ocultar");
 const btnImportarExtratoEl = document.getElementById("btn-importar-extrato");
 const arquivoExtratoEl = document.getElementById("arquivo-extrato");
 const dialogoExtratoEl = document.getElementById("dialogo-extrato");
@@ -442,8 +451,11 @@ let pagaTocada = false;
 // Dia mostrado na tela: quando o dia muda com a página aberta, a tela se atualiza
 let diaDaTela = hoje();
 
+// Recursos desligados e como o app abre (o index.html já escondeu o que está desligado)
+let configuracoes = Recursos.ler(Armazenamento.carregarConfiguracoes());
+
 // Visão escolhida nas abas e o mês mostrado na visão mensal ("AAAA-MM")
-let visao = VISAO.GERAL;
+let visao = Recursos.abaAoAbrir(configuracoes);
 let mesVisao = mesDeHoje();
 
 // Filtro De/Até do histórico na visão mensal: { inicio, fim } ("AAAA-MM-DD") ou null.
@@ -459,7 +471,7 @@ let limiteLista = TAMANHO_PAGINA;
 let movimentacoesFiltradas = [];
 
 // true = valores aparecem; false = aparecem como "R$ •••••"
-let valoresVisiveis = Armazenamento.carregarValoresVisiveis();
+let valoresVisiveis = !configuracoes.ocultarAoAbrir && Armazenamento.carregarValoresVisiveis();
 
 // "claro" ou "escuro" (o index.html já aplicou o tema salvo antes de a página aparecer)
 let temaAtual = Armazenamento.carregarTema();
@@ -626,6 +638,19 @@ btnDadosEl.addEventListener("click", alternarMenuDados);
 btnExportarEl.addEventListener("click", abrirExportar);
 btnImportarEl.addEventListener("click", () => arquivoImportarEl.click());
 arquivoImportarEl.addEventListener("change", abrirImportar);
+btnConfiguracoesEl.addEventListener("click", abrirConfiguracoes);
+configPredefinicoesEl.addEventListener("click", (evento) => {
+    const cartao = evento.target.closest("[data-predefinicao]");
+    if (cartao) mudarConfiguracoes(Recursos.usarPredefinicao(configuracoes, cartao.dataset.predefinicao));
+});
+configRecursosEl.addEventListener("change", (evento) => {
+    mudarConfiguracoes(Recursos.mudar(configuracoes, evento.target.dataset.id, evento.target.checked));
+});
+configTemaEl.addEventListener("change", () => {
+    if (configTemaEl.value !== temaAtual) alternarTema();
+});
+configAbaEl.addEventListener("change", () => mudarConfiguracoes({ ...configuracoes, abaInicial: configAbaEl.value }));
+configOcultarEl.addEventListener("change", () => mudarConfiguracoes({ ...configuracoes, ocultarAoAbrir: configOcultarEl.checked }));
 btnImportarExtratoEl.addEventListener("click", () => arquivoExtratoEl.click());
 arquivoExtratoEl.addEventListener("change", abrirExtrato);
 formExtratoEl.addEventListener("submit", confirmarExtrato);
@@ -774,6 +799,7 @@ Pwa.iniciar({
 
 aplicarVisibilidade();
 aplicarTema();
+aplicarRecursos();
 atualizarContador();
 atualizarSeletoresCategoria();
 atualizarOpcoesRecorrencia();
@@ -1293,7 +1319,7 @@ async function excluirMovimentacao(id) {
             texto: "Ela sai do histórico e deixa de contar no saldo e nos relatórios.",
             resumo: [
                 [mov.descricao, Regras.formatarData(mov.data), valorComSinal(mov)],
-                [situacaoCurta(mov), ...(Regras.rotuloCategoria(mov) ? [Regras.rotuloCategoria(mov)] : [])]
+                [situacaoCurta(mov), ...(rotuloDaCategoria(mov) ? [rotuloDaCategoria(mov)] : [])]
             ],
             alerta: ALERTA_EXCLUSAO,
             botao: "Excluir"
@@ -1922,7 +1948,7 @@ function textoDoLimite({ situacao, diferenca }) {
 
 // Para o fim do aviso de registro: " Alimentação passou R$ 50,00 do limite de dezembro." ou ""
 function avisoDoLimite(mov) {
-    if (mov.tipo !== TIPO.SAIDA || !mov.categoria) return "";
+    if (!ligado("limites") || mov.tipo !== TIPO.SAIDA || !mov.categoria) return "";
     const anoMes = mov.data.slice(0, 7);
     const uso = Regras.usoDosLimites(categorias, movimentacoes, anoMes).find((item) => Regras.mesmoNome(item.nome, mov.categoria));
     if (!uso || uso.situacao === Regras.SITUACAO_LIMITE.DENTRO) return "";
@@ -2171,7 +2197,7 @@ function atualizarHistorico() {
     filtrosEl.hidden = !temMovimentacoes;
     buscaGrupoEl.hidden = !temMovimentacoes;
     btnLimparBuscaEl.hidden = !buscaEl.value;
-    btnLimparTudoEl.hidden = !temMovimentacoes && categorias.length === 0;
+    btnLimparTudoEl.hidden = !temMovimentacoes && (categorias.length === 0 || !ligado("categorias"));
 
     const filtros = lerFiltros();
     // Só as futuras ou só as contas em aberto: a mais próxima (ou mais atrasada) primeiro.
@@ -2345,6 +2371,7 @@ function montarImpressaoHistorico(lista) {
         const th = document.createElement("th");
         th.scope = "col";
         th.textContent = texto;
+        if (indice === 2) th.dataset.recurso = "categorias";
         if (indice === 4) th.className = "coluna-valor";
         linhaTitulos.append(th);
     });
@@ -2367,10 +2394,12 @@ function montarImpressaoHistorico(lista) {
         if (status === STATUS.PAGA && mov.dataPagamento) situacao = `Paga em ${Regras.formatarData(mov.dataPagamento)}`;
         else if (status) situacao = Regras.nomeStatus(status);
 
+        const celulaDaCategoria = celula(rotuloDaCategoria(mov) || "—");
+        celulaDaCategoria.dataset.recurso = "categorias";
         tr.append(
             celula(Regras.formatarData(mov.data)),
             descricao,
-            celula(Regras.rotuloCategoria(mov) || "—"),
+            celulaDaCategoria,
             celula(situacao),
             celula(`${mov.tipo === TIPO.ENTRADA ? "+" : "-"} ${exibirValor(mov.valor)}`, "coluna-valor")
         );
@@ -2380,7 +2409,7 @@ function montarImpressaoHistorico(lista) {
     const rodape = document.createElement("tfoot");
     const linhaTotal = document.createElement("tr");
     const rotuloTotal = celula("Resultado (entradas - saídas)");
-    rotuloTotal.colSpan = 4;
+    rotuloTotal.colSpan = ligado("categorias") ? 4 : 3;
     linhaTotal.append(rotuloTotal, celula(exibirValor(resumo.saldo), "coluna-valor"));
     rodape.append(linhaTotal);
 
@@ -2416,6 +2445,7 @@ function mensagemHistoricoVazio(temMovimentacoes, filtros) {
 function lerFiltros() {
     const filtros = {
         texto: buscaEl.value,
+        soDescricao: !ligado("categorias"),
         tipo: filtroTipoEl.value,
         situacao: filtroSituacaoEl.value,
         // "Quando" só existe na visão geral
@@ -2607,7 +2637,7 @@ function criarItemHistorico(mov) {
     titulo.append(descricao);
 
     // Etiqueta ao lado do nome: "Alimentação › Mercado"
-    const rotulo = Regras.rotuloCategoria(mov);
+    const rotulo = rotuloDaCategoria(mov);
     if (rotulo) {
         const etiqueta = document.createElement("span");
         etiqueta.classList.add("movimentacao-categoria");
@@ -3435,7 +3465,7 @@ function desenharInformacoes(relatorio) {
         ["Saídas a pagar", contagem.saidasAPagar ? `${exibirValor(totais.saidasAPagar)} (${textoQuantidade(contagem.saidasAPagar, "conta", "contas")})` : ""],
         ["Em atraso", contagem.saidasAtrasadas ? `${exibirValor(totais.saidasAtrasadas)} (${textoQuantidade(contagem.saidasAtrasadas, "conta", "contas")})` : ""],
         ["Taxa de economia", economia],
-        ["Categorias usadas", contagem.categorias ? String(contagem.categorias) : "Nenhuma"],
+        ...(ligado("categorias") ? [["Categorias usadas", contagem.categorias ? String(contagem.categorias) : "Nenhuma"]] : []),
         ["Movimentações futuras (previstas)", contagem.futuras ? String(contagem.futuras) : ""],
         ["Ajustes de saldo (períodos exportados)", contagem.ajustes ? exibirValor(totais.ajustes) : ""]
     ]);
@@ -3503,7 +3533,7 @@ function desenharMaioresSaidas(relatorio) {
         nome.className = "relatorio-maior-nome";
         nome.textContent = mov.descricao;
         const detalhe = document.createElement("small");
-        const rotulo = Regras.rotuloCategoria(mov);
+        const rotulo = rotuloDaCategoria(mov);
         detalhe.textContent = rotulo ? `${Regras.formatarData(mov.data)} · ${rotulo}` : Regras.formatarData(mov.data);
         info.append(nome, detalhe);
 
@@ -3532,7 +3562,7 @@ function desenharContasAtrasadas(relatorio) {
         nome.textContent = mov.descricao;
         const detalhe = document.createElement("small");
         const dias = -Regras.diasEntre(hoje(), mov.data);
-        const rotulo = Regras.rotuloCategoria(mov);
+        const rotulo = rotuloDaCategoria(mov);
         detalhe.textContent = [`Venceu ${Regras.formatarData(mov.data)}`, dias === 1 ? "há 1 dia" : `há ${dias} dias`, rotulo]
             .filter(Boolean).join(" · ");
         info.append(nome, detalhe);
@@ -4297,6 +4327,147 @@ async function confirmarImportar(evento) {
     mostrarAvisoComDesfazer(mensagens.join(" "), antes);
 }
 
+// ---------- Configurações ----------
+
+function ligado(id) {
+    return Recursos.ligado(configuracoes, id);
+}
+
+// "Alimentação › Mercado", ou "" com as categorias desligadas
+function rotuloDaCategoria(mov) {
+    return ligado("categorias") ? Regras.rotuloCategoria(mov) : "";
+}
+
+function abrirConfiguracoes() {
+    fecharMenuDados();
+    desenharConfiguracoes();
+    dialogoConfiguracoesEl.showModal();
+}
+
+// Grava e mostra na hora. Nenhum dado é apagado: só muda o que aparece.
+function mudarConfiguracoes(novas) {
+    const desligando = (id) => ligado(id) && !Recursos.ligado(novas, id);
+    // A nota aberta é gravada antes de sumir; se não der, nada muda
+    if (desligando("notas") && !fecharNota()) {
+        desenharConfiguracoes();
+        return;
+    }
+    const semCategorias = desligando("categorias");
+    const semRepetir = desligando("repetir");
+    if (desligando("calculadora")) {
+        calculadoraPainelEl.hidden = true;
+        btnCalculadoraEl.setAttribute("aria-expanded", "false");
+    }
+
+    configuracoes = novas;
+    if (!Armazenamento.salvarConfiguracoes(novas)) {
+        mostrarAviso("Não foi possível salvar. A mudança vale só até você fechar o app.", "erro");
+    }
+
+    if (semCategorias) {
+        // Um filtro ou uma categoria escolhida não pode continuar valendo escondido.
+        // Editando, a categoria da movimentação continua: ela não é perdida ao salvar.
+        fecharGerenciador();
+        filtroCategoriaEl.value = FILTRO_TODOS.CATEGORIA;
+        atualizarOpcoesSubcategoria();
+        if (idEmEdicao === null) {
+            categoriaEl.value = "";
+            subcategoriaEl.value = "";
+        }
+    }
+    if (semRepetir) {
+        repetirEl.checked = false;
+        parcelarEl.checked = false;
+        atualizarOpcoesRecorrencia();
+        atualizarOpcaoPaga();
+    }
+    aplicarRecursos();
+    if (!Recursos.abasDisponiveis(configuracoes).some((aba) => aba.id === visao)) {
+        visao = VISAO.GERAL;
+        eventosSelecionados = null;
+        Graficos.esconderDica();
+        reiniciarPaginacao();
+    }
+    atualizarTela();
+    desenharConfiguracoes();
+}
+
+// O CSS esconde o que tem data-recurso="agenda" quando o <html> tem a classe "sem-agenda"
+function aplicarRecursos() {
+    Recursos.LISTA.forEach(({ id }) => document.documentElement.classList.toggle(`sem-${id}`, !ligado(id)));
+    buscaEl.placeholder = ligado("categorias") ? "Buscar por descrição ou categoria" : "Buscar por descrição";
+}
+
+// O que continua guardado num recurso desligado: "12 eventos guardados"
+function textoGuardado(id) {
+    const quantidades = {
+        agenda: () => [eventos.length, "evento guardado", "eventos guardados"],
+        notas: () => [notas.length, "nota guardada", "notas guardadas"],
+        categorias: () => [categorias.length, "categoria guardada", "categorias guardadas"],
+        limites: () => [Regras.listarLimites(categorias).length, "limite guardado", "limites guardados"]
+    };
+    const [quantidade, um, varios] = quantidades[id]?.() || [0];
+    return quantidade ? textoQuantidade(quantidade, um, varios) : "";
+}
+
+function desenharConfiguracoes() {
+    const focado = document.activeElement?.dataset || {};
+    const atual = Recursos.predefinicaoAtual(configuracoes);
+    configAtualEl.textContent = atual ? atual.nome : "Personalizado";
+    configPredefinicoesEl.replaceChildren(...Recursos.PREDEFINICOES.map((item) => criarCartaoDaPredefinicao(item, atual?.id === item.id)));
+    configRecursosEl.replaceChildren(...Recursos.LISTA.map(criarLinhaDoRecurso));
+
+    configTemaEl.value = temaAtual;
+    configAbaEl.replaceChildren(...Recursos.abasDisponiveis(configuracoes).map((aba) => new Option(aba.nome, aba.id)));
+    configAbaEl.value = Recursos.abaAoAbrir(configuracoes);
+    configOcultarEl.checked = configuracoes.ocultarAoAbrir;
+
+    // As listas foram refeitas: o foco do teclado volta para onde estava
+    if (focado.predefinicao) {
+        configPredefinicoesEl.querySelector(`[data-predefinicao="${focado.predefinicao}"]`)?.focus({ preventScroll: true });
+    } else if (focado.id) {
+        configRecursosEl.querySelector(`[data-id="${focado.id}"]`)?.focus({ preventScroll: true });
+    }
+}
+
+function criarCartaoDaPredefinicao({ id, nome, descricao }, escolhida) {
+    const cartao = document.createElement("button");
+    cartao.type = "button";
+    cartao.className = "config-predefinicao";
+    cartao.dataset.predefinicao = id;
+    cartao.setAttribute("aria-pressed", String(escolhida));
+    const titulo = document.createElement("strong");
+    titulo.textContent = nome;
+    const texto = document.createElement("small");
+    texto.textContent = descricao;
+    cartao.append(titulo, texto);
+    return cartao;
+}
+
+function criarLinhaDoRecurso({ id, nome, descricao, precisaDe }) {
+    const li = document.createElement("li");
+    const linha = document.createElement("label");
+    linha.className = "config-linha";
+
+    const texto = document.createElement("span");
+    const detalhe = document.createElement("small");
+    const guardado = ligado(id) ? "" : textoGuardado(id);
+    detalhe.textContent = guardado ? `Desligado · ${guardado}` : descricao;
+    if (precisaDe && !ligado(precisaDe)) detalhe.textContent += " · ligar também liga as Categorias";
+    texto.append(nome, detalhe);
+
+    const interruptor = document.createElement("input");
+    interruptor.type = "checkbox";
+    interruptor.className = "interruptor";
+    interruptor.setAttribute("role", "switch");
+    interruptor.dataset.id = id;
+    interruptor.checked = ligado(id);
+
+    linha.append(texto, interruptor);
+    li.append(linha);
+    return li;
+}
+
 // ---------- Importar extrato do banco ----------
 
 async function abrirExtrato() {
@@ -4378,6 +4549,7 @@ function criarLinhaDoExtrato(item, indice) {
 
     const categoria = document.createElement("select");
     categoria.className = "extrato-categoria";
+    categoria.dataset.recurso = "categorias";
     categoria.setAttribute("aria-label", `Categoria de ${item.descricao}`);
     categoria.append(...categoriasDoExtrato.map((opcao, posicao) => (
         new Option(opcao.categoria ? Regras.rotuloCategoria(opcao) : "Sem categoria", posicao)

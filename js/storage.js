@@ -40,6 +40,9 @@ const Armazenamento = (function () {
     // Lembrete de backup: quando foi a última exportação completa
     const CHAVE_BACKUP = "cashflow.backup";
 
+    // Configurações: recursos desligados e como o app abre (ver recursos.js)
+    const CHAVE_CONFIGURACOES = "cashflow.configuracoes";
+
     // Preferência do tema (claro ou noturno)
     const CHAVE_TEMA = "cashflow.tema";
 
@@ -196,6 +199,25 @@ const Armazenamento = (function () {
         }
     }
 
+    // Configurações como foram salvas, ou null. Quem usa confere com Recursos.ler.
+    function carregarConfiguracoes() {
+        try {
+            return JSON.parse(localStorage.getItem(CHAVE_CONFIGURACOES));
+        } catch {
+            return null;
+        }
+    }
+
+    function salvarConfiguracoes(configuracoes) {
+        try {
+            localStorage.setItem(CHAVE_CONFIGURACOES, JSON.stringify(configuracoes));
+            return true;
+        } catch (erro) {
+            console.error("CashFlow: não foi possível salvar as configurações.", erro);
+            return false;
+        }
+    }
+
     // Tamanho aproximado das movimentações salvas, em caracteres (≈ bytes).
     // Os navegadores costumam permitir cerca de 5 MB por site no localStorage.
     function tamanhoDasMovimentacoes() {
@@ -258,6 +280,8 @@ const Armazenamento = (function () {
         salvarNotas,
         carregarBackup,
         salvarBackup,
+        carregarConfiguracoes,
+        salvarConfiguracoes,
         carregarValoresVisiveis,
         salvarValoresVisiveis,
         carregarTema,

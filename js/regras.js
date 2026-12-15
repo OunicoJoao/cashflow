@@ -1025,7 +1025,8 @@ const Regras = (function () {
             dataFim: filtros.dataFim ?? "",
             quando: filtros.quando ?? FILTRO_TODOS.QUANDO,
             situacao: filtros.situacao ?? FILTRO_TODOS.SITUACAO,
-            texto: textoLimpo(filtros.texto)
+            texto: textoLimpo(filtros.texto),
+            soDescricao: filtros.soDescricao === true // busca sem olhar as categorias
         };
     }
 
@@ -1035,8 +1036,8 @@ const Regras = (function () {
     }
 
     // Todas as palavras precisam aparecer na descrição, na categoria ou na subcategoria, em qualquer ordem
-    function passaNaBusca(mov, palavras) {
-        const conteudo = paraBusca([mov.descricao, mov.categoria, mov.subcategoria].filter(Boolean).join(" "));
+    function passaNaBusca(mov, palavras, soDescricao) {
+        const conteudo = paraBusca((soDescricao ? [mov.descricao] : [mov.descricao, mov.categoria, mov.subcategoria]).filter(Boolean).join(" "));
         return palavras.every((palavra) => conteudo.includes(palavra));
     }
 
@@ -1082,7 +1083,7 @@ const Regras = (function () {
     function filtrarMovimentacoes(lista, filtros, hoje = "") {
         const completos = completarFiltros(filtros);
         const palavras = paraBusca(completos.texto).split(/\s+/).filter(Boolean);
-        return lista.filter((mov) => passaNosFiltros(mov, completos, hoje) && passaNaBusca(mov, palavras));
+        return lista.filter((mov) => passaNosFiltros(mov, completos, hoje) && passaNaBusca(mov, palavras, completos.soDescricao));
     }
 
     function filtroAtivo(filtros) {
