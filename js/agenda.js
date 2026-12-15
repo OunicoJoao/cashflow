@@ -9,8 +9,10 @@
  * não sofrer com fuso horário nem horário de verão.
  *
  * Modelo de dados de um evento:
- *   { id, data ("AAAA-MM-DD"), titulo, descricao, prioridade, concluido, dataModificacao? }
+ *   { id, data ("AAAA-MM-DD"), titulo, descricao, prioridade, concluido, dataModificacao?, serie? }
  *   prioridade: "comum" | "importante" | "urgente"
+ *   serie: { grupo, numero, total, frequencia }, só nos eventos que se repetem: cada data é um
+ *          evento próprio, e o grupo junta todos (numero 3 de total 12)
  *   concluido: true quando o evento já foi feito (fica verde e riscado, como uma conta paga)
  */
 
@@ -42,8 +44,13 @@ const Agenda = (function () {
 
     const LIMITES = Object.freeze({
         TITULO_MAX: 40,
-        DESCRICAO_MAX: 300
+        DESCRICAO_MAX: 300,
+        REPETICOES_MIN: 2,
+        REPETICOES_MAX: 120
     });
+
+    // De quanto em quanto tempo um evento se repete
+    const FREQUENCIA = Object.freeze({ SEMANA: "semana", MES: "mes", ANO: "ano" });
 
     // Como a agenda é vista: um mês, uma semana (domingo a sábado) ou um dia
     const VISAO = Object.freeze({
@@ -198,6 +205,87 @@ const Agenda = (function () {
         return null;
     }
 
+    // ---------- Eventos que se repetem ----------
+
+    // A data "passos" repetições depois (ou antes). Dia 31 nos meses mais curtos: o último dia.
+    function avancar(data, frequencia, passos) {
+        if (frequencia === FREQUENCIA.SEMANA) return somarDias(data, 7 * passos);
+        return somarMeses(data, frequencia === FREQUENCIA.ANO ? 12 * passos : passos);
+    }
+
+    function frequenciaValida(frequencia) {
+        return Object.values(FREQUENCIA).includes(frequencia);
+    }
+
+    function validarRepeticao(frequencia, vezes) {
+        if (!frequenciaValida(frequencia)) return "Escolha de quanto em quanto tempo o evento se repete.";
+        if (!Number.isInteger(vezes) || vezes < LIMITES.REPETICOES_MIN || vezes > LIMITES.REPETICOES_MAX) {
+            return `Informe quantas vezes o evento se repete: de ${LIMITES.REPETICOES_MIN} a ${LIMITES.REPETICOES_MAX}.`;
+        }
+        return null;
+    }
+
+    // "toda terça-feira" | "todo sábado" | "todo dia 15" | "todo 15 de dezembro"
+    function descreverRepeticao(data, frequencia) {
+        if (frequencia === FREQUENCIA.SEMANA) {
+            const dia = NOMES_DIAS[diaDaSemana(data)].toLowerCase();
+            return `${dia.endsWith("feira") ? "toda" : "todo"} ${dia}`;
+        }
+        if (frequencia === FREQUENCIA.ANO) return `todo ${diaEMes(data)}`;
+        return `todo dia ${Number(data.slice(8))}`;
+    }
+
+    // Cria um evento para cada data. Os ids vão de "id" em diante.
+    function adicionarSerie(lista, dados, id, frequencia, vezes) {
+        const campos = normalizarCampos(dados);
+        return [...lista, ...Array.from({ length: vezes }, (_, indice) => ({
+            id: id + indice,
+            ...campos,
+            data: avancar(campos.data, frequencia, indice),
+            concluido: false,
+            serie: { grupo: id, numero: indice + 1, total: vezes, frequencia }
+        }))];
+    }
+
+    // Os eventos seguintes da mesma série que ainda não foram concluídos
+    function proximosDaSerie(lista, id) {
+        const base = lista.find((evento) => evento.id === id);
+        if (!base?.serie) return [];
+        return lista.filter((evento) => evento.serie?.grupo === base.serie.grupo
+            && evento.serie.numero > base.serie.numero && !evento.concluido);
+    }
+
+    // Edita o evento e os próximos. "Concluído" vale só para ele. As datas dos próximos só
+    // mudam se a dele mudou: passam a seguir a data nova.
+    function editarSerie(lista, id, dados, dataModificacao) {
+        const base = lista.find((evento) => evento.id === id);
+        if (!base) return lista;
+        const proximos = new Set(proximosDaSerie(lista, id).map((evento) => evento.id));
+        const campos = normalizarCampos(dados);
+        return editarEvento(lista, id, dados, dataModificacao).map((evento) => {
+            if (!proximos.has(evento.id)) return evento;
+            const data = campos.data === base.data
+                ? evento.data
+                : avancar(campos.data, base.serie.frequencia, evento.serie.numero - base.serie.numero);
+            return { ...evento, ...campos, data, dataModificacao };
+        });
+    }
+
+    function excluirSerie(lista, id) {
+        const sair = new Set([id, ...proximosDaSerie(lista, id).map((evento) => evento.id)]);
+        return lista.filter((evento) => !sair.has(evento.id));
+    }
+
+    // Confere o que veio salvo ou importado; inválido vira null (o evento fica, sem a série)
+    function lerSerie(serie) {
+        const grupo = Number(serie?.grupo);
+        const numero = Number(serie?.numero);
+        const total = Number(serie?.total);
+        if (!Number.isFinite(grupo) || !Number.isInteger(numero) || !Number.isInteger(total)
+            || numero < 1 || total < numero || !frequenciaValida(serie?.frequencia)) return null;
+        return { grupo, numero, total, frequencia: serie.frequencia };
+    }
+
     // Só os campos guardados, já limpos
     function normalizarCampos({ titulo, data, prioridade, descricao }) {
         return {
@@ -225,6 +313,8 @@ const Agenda = (function () {
             ids.add(id);
             const evento = { id, ...normalizarCampos(campos), concluido: item.concluido === true };
             if (typeof item.dataModificacao === "string") evento.dataModificacao = item.dataModificacao;
+            const serie = lerSerie(item.serie);
+            if (serie) evento.serie = serie;
             eventos.push(evento);
         });
         return eventos;
@@ -380,6 +470,7 @@ const Agenda = (function () {
     return Object.freeze({
         PRIORIDADE,
         NOME_PRIORIDADE,
+        FREQUENCIA,
         LIMITES,
         VISAO,
         NOMES_DIAS,
@@ -401,6 +492,13 @@ const Agenda = (function () {
         editarEvento,
         excluirEvento,
         alternarConclusao,
+        avancar,
+        validarRepeticao,
+        descreverRepeticao,
+        adicionarSerie,
+        proximosDaSerie,
+        editarSerie,
+        excluirSerie,
         MODO_IMPORTACAO,
         ordenarDoDia,
         filtrarPorPeriodo,

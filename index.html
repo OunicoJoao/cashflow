@@ -876,6 +876,26 @@
                 <input type="date" id="evento-data">
             </div>
 
+            <!-- Só ao criar: cada repetição vira um evento próprio -->
+            <div id="evento-repetir-grupo" class="evento-repetir">
+                <div class="form-grupo">
+                    <label for="evento-repetir">Repetir</label>
+                    <select id="evento-repetir">
+                        <option value="">Não repete</option>
+                        <option value="semana">Toda semana</option>
+                        <option value="mes">Todo mês</option>
+                        <option value="ano">Todo ano</option>
+                    </select>
+                </div>
+                <div id="evento-vezes-grupo" class="form-grupo" hidden>
+                    <label for="evento-vezes">Quantas vezes</label>
+                    <input type="number" id="evento-vezes" min="2" max="120" step="1" inputmode="numeric">
+                </div>
+                <p id="evento-repetir-previa" class="previa-recorrencia" aria-live="polite"></p>
+            </div>
+            <!-- Só ao editar um evento que se repete: "Evento 3 de 12, toda semana" -->
+            <p id="evento-serie" class="info-serie evento-serie" hidden></p>
+
             <fieldset class="form-grupo">
                 <legend>Classificação</legend>
                 <div class="prioridade-opcoes">
@@ -985,11 +1005,11 @@
                 <legend class="visualmente-oculto">Aplicar a</legend>
                 <label class="opcao-radio">
                     <input type="radio" name="escopo-serie" value="uma" checked>
-                    <span>Só esta parcela <small id="serie-uma-texto"></small></span>
+                    <span><span id="serie-uma-rotulo">Só esta parcela</span> <small id="serie-uma-texto"></small></span>
                 </label>
                 <label class="opcao-radio">
                     <input type="radio" name="escopo-serie" value="serie">
-                    <span>Esta e as próximas <small id="serie-todas-texto"></small></span>
+                    <span><span id="serie-todas-rotulo">Esta e as próximas</span> <small id="serie-todas-texto"></small></span>
                 </label>
             </fieldset>
 

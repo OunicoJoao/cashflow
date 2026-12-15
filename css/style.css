@@ -5001,3 +5001,23 @@ button[type="submit"]:active {
     border-color: var(--foco-borda);
     box-shadow: 0 0 0 3px var(--foco-anel);
 }
+
+/* ---------- Agenda: repetir evento ---------- */
+.evento-repetir {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px 12px;
+}
+
+.evento-repetir[hidden],
+.evento-repetir .form-grupo[hidden] {
+    display: none;
+}
+
+.evento-repetir .previa-recorrencia {
+    grid-column: 1 / -1;
+}
+
+.evento-serie {
+    margin: 0;
+}

@@ -213,6 +213,8 @@ const dialogoSerieEl = document.getElementById("dialogo-serie");
 const formSerieEl = document.getElementById("form-serie");
 const tituloSerieEl = document.getElementById("titulo-serie");
 const serieTextoEl = document.getElementById("serie-texto");
+const serieUmaRotuloEl = document.getElementById("serie-uma-rotulo");
+const serieTodasRotuloEl = document.getElementById("serie-todas-rotulo");
 const serieUmaTextoEl = document.getElementById("serie-uma-texto");
 const serieTodasTextoEl = document.getElementById("serie-todas-texto");
 const btnConfirmarSerieEl = document.getElementById("btn-confirmar-serie");
@@ -304,6 +306,12 @@ const formEventoEl = document.getElementById("form-evento");
 const tituloEventoEl = document.getElementById("titulo-evento");
 const eventoTituloEl = document.getElementById("evento-titulo");
 const eventoDataEl = document.getElementById("evento-data");
+const eventoRepetirGrupoEl = document.getElementById("evento-repetir-grupo");
+const eventoRepetirEl = document.getElementById("evento-repetir");
+const eventoVezesGrupoEl = document.getElementById("evento-vezes-grupo");
+const eventoVezesEl = document.getElementById("evento-vezes");
+const eventoRepetirPreviaEl = document.getElementById("evento-repetir-previa");
+const eventoSerieEl = document.getElementById("evento-serie");
 const eventoDescricaoEl = document.getElementById("evento-descricao");
 const eventoContadorTituloEl = document.getElementById("evento-contador-titulo");
 const eventoContadorDescricaoEl = document.getElementById("evento-contador-descricao");
@@ -634,6 +642,13 @@ agendaConteudoEl.addEventListener("click", tratarCliqueNaAgenda);
 formEventoEl.addEventListener("submit", salvarEvento);
 btnExcluirEventoEl.addEventListener("click", excluirEventoAberto);
 eventoTituloEl.addEventListener("input", atualizarContadoresEvento);
+eventoRepetirEl.addEventListener("change", () => {
+    // Sugestão para cada frequência: 3 meses, 1 ano ou 5 anos
+    eventoVezesEl.value = { semana: 12, mes: 12, ano: 5 }[eventoRepetirEl.value] || "";
+    atualizarRepeticaoDoEvento();
+});
+eventoVezesEl.addEventListener("input", atualizarRepeticaoDoEvento);
+eventoDataEl.addEventListener("input", atualizarRepeticaoDoEvento);
 eventoDescricaoEl.addEventListener("input", atualizarContadoresEvento);
 telaEstreita.addEventListener("change", () => {
     if (visao === VISAO.AGENDA) atualizarAgenda();
@@ -1043,15 +1058,44 @@ function perguntarEscopoDaSerie(acao, mov, proximas) {
     const { parcela, total, parcelada } = mov.recorrencia;
     const oQue = parcelada ? "compra parcelada" : "movimentação recorrente";
     const ultima = proximas.reduce((maior, item) => (item.data > maior.data ? item : maior), proximas[0]);
-    const excluir = acao === "excluir";
+    const verbo = acao === "excluir" ? "Exclui" : "Muda";
 
+    return abrirEscopoDaSerie(acao, {
+        oQue,
+        texto: `"${mov.descricao}" é a parcela ${parcela} de ${total}.`,
+        rotuloUma: "Só esta parcela",
+        uma: `${verbo} só a de ${Regras.formatarData(mov.data)}.`,
+        rotuloTodas: "Esta e as próximas",
+        todas: `${verbo} esta e mais ${proximas.length} ${proximas.length === 1 ? "parcela" : "parcelas"}, `
+            + `até ${Regras.formatarData(ultima.data)}. `
+            + (mov.tipo === TIPO.SAIDA ? "As anteriores e as já pagas não mudam." : "As anteriores não mudam.")
+    });
+}
+
+// O mesmo, para os eventos da agenda que se repetem
+function perguntarEscopoDoEvento(acao, evento, proximos) {
+    const ultima = proximos.reduce((maior, item) => (item.data > maior ? item.data : maior), proximos[0].data);
+    const verbo = acao === "excluir" ? "Exclui" : "Muda";
+    return abrirEscopoDaSerie(acao, {
+        oQue: "evento que se repete",
+        texto: `"${evento.titulo}" é o evento ${evento.serie.numero} de ${evento.serie.total}.`,
+        rotuloUma: "Só este evento",
+        uma: `${verbo} só o de ${Regras.formatarData(evento.data)}.`,
+        rotuloTodas: "Este e os próximos",
+        todas: `${verbo} este e mais ${textoQuantidade(proximos.length, "evento", "eventos")}, até ${Regras.formatarData(ultima)}. `
+            + "Os anteriores e os já concluídos não mudam."
+    });
+}
+
+// Devolve "uma", "serie" ou null (cancelou)
+function abrirEscopoDaSerie(acao, { oQue, texto, rotuloUma, uma, rotuloTodas, todas }) {
+    const excluir = acao === "excluir";
     tituloSerieEl.textContent = `${excluir ? "Excluir" : "Salvar"} ${oQue}`;
-    serieTextoEl.textContent = `"${mov.descricao}" é a parcela ${parcela} de ${total}. `
-        + `${excluir ? "O que excluir?" : "Onde aplicar as alterações?"}`;
-    serieUmaTextoEl.textContent = `${excluir ? "Exclui" : "Muda"} só a de ${Regras.formatarData(mov.data)}.`;
-    serieTodasTextoEl.textContent = `${excluir ? "Exclui" : "Muda"} esta e mais `
-        + `${proximas.length} ${proximas.length === 1 ? "parcela" : "parcelas"}, até ${Regras.formatarData(ultima.data)}. `
-        + (mov.tipo === TIPO.SAIDA ? "As anteriores e as já pagas não mudam." : "As anteriores não mudam.");
+    serieTextoEl.textContent = `${texto} ${excluir ? "O que excluir?" : "Onde aplicar as alterações?"}`;
+    serieUmaRotuloEl.textContent = rotuloUma;
+    serieUmaTextoEl.textContent = uma;
+    serieTodasRotuloEl.textContent = rotuloTodas;
+    serieTodasTextoEl.textContent = todas;
     btnConfirmarSerieEl.textContent = excluir ? "Excluir" : "Salvar";
     btnConfirmarSerieEl.classList.toggle("perigo", excluir);
     formSerieEl.querySelector('input[name="escopo-serie"][value="uma"]').checked = true;
@@ -4308,7 +4352,7 @@ function criarChipEvento(evento) {
     botao.dataset.id = evento.id;
     botao.textContent = evento.titulo;
     const nome = `${Agenda.NOME_PRIORIDADE[evento.prioridade]}${evento.concluido ? ", concluído" : ""}`;
-    botao.title = [`${evento.titulo} (${nome})`, evento.descricao].filter(Boolean).join("\n");
+    botao.title = [`${evento.titulo} (${nome})`, evento.serie && textoDaSerie(evento.serie), evento.descricao].filter(Boolean).join("\n");
     botao.setAttribute("aria-label", `${evento.titulo}, ${nome.toLowerCase()}. Abrir evento`);
     return botao;
 }
@@ -4499,6 +4543,13 @@ function desenharDiaAgenda(doDia, movs) {
             feito.textContent = "Concluído";
             selos.append(feito);
         }
+        if (evento.serie) {
+            const repete = document.createElement("span");
+            repete.className = "selo-parcela";
+            repete.title = textoDaSerie(evento.serie);
+            repete.append(criarIcone(ICONE.repetir), `${evento.serie.numero}/${evento.serie.total}`);
+            selos.append(repete);
+        }
         const titulo = document.createElement("strong");
         titulo.className = "agenda-evento-titulo";
         titulo.textContent = evento.titulo;
@@ -4615,6 +4666,13 @@ function abrirEvento({ data = hoje(), id = null }) {
         radio.checked = radio.value === prioridade;
     });
     btnExcluirEventoEl.hidden = !existente;
+    eventoRepetirGrupoEl.hidden = Boolean(existente);
+    eventoRepetirEl.value = "";
+    eventoVezesEl.value = "";
+    atualizarRepeticaoDoEvento();
+    const serie = existente?.serie;
+    eventoSerieEl.hidden = !serie;
+    if (serie) eventoSerieEl.replaceChildren(criarIcone(ICONE.repetir), textoDaSerie(serie));
     // "Concluído" só aparece ao editar: um evento novo começa pendente
     eventoConcluidoGrupoEl.hidden = !existente;
     eventoConcluidoEl.checked = Boolean(existente?.concluido);
@@ -4625,7 +4683,40 @@ function abrirEvento({ data = hoje(), id = null }) {
     eventoTituloEl.focus();
 }
 
-function salvarEvento(evento) {
+// "Evento 3 de 12 (toda semana)"
+function textoDaSerie({ numero, total, frequencia }) {
+    const NOMES = { semana: "toda semana", mes: "todo mês", ano: "todo ano" };
+    return `Evento ${numero} de ${total} (${NOMES[frequencia]})`;
+}
+
+// Campo "Quantas vezes" e a prévia: "Toda terça-feira, de 15/12/2026 a 02/03/2027"
+function atualizarRepeticaoDoEvento() {
+    const frequencia = eventoRepetirEl.value;
+    eventoVezesGrupoEl.hidden = !frequencia;
+    eventoRepetirPreviaEl.replaceChildren();
+    if (!frequencia || !Agenda.dataValida(eventoDataEl.value)) return;
+
+    const data = eventoDataEl.value;
+    const vezes = Number(eventoVezesEl.value);
+    if (Agenda.validarRepeticao(frequencia, vezes)) {
+        eventoRepetirPreviaEl.textContent = `De ${Agenda.LIMITES.REPETICOES_MIN} a ${Agenda.LIMITES.REPETICOES_MAX} vezes, contando a primeira.`;
+        return;
+    }
+    const quando = Agenda.descreverRepeticao(data, frequencia);
+    const linhas = [criarLinhaDeTexto([
+        quando[0].toUpperCase() + quando.slice(1),
+        `de ${Regras.formatarData(data)} a ${Regras.formatarData(Agenda.avancar(data, frequencia, vezes - 1))}`
+    ])];
+    const dia = Number(data.slice(8));
+    if (frequencia === Agenda.FREQUENCIA.MES && dia > 28) {
+        linhas.push(criarLinhaDeTexto([`Nos meses sem dia ${dia}, fica no último dia do mês.`]));
+    } else if (frequencia === Agenda.FREQUENCIA.ANO && data.endsWith("-02-29")) {
+        linhas.push(criarLinhaDeTexto(["Nos anos sem 29 de fevereiro, fica no dia 28."]));
+    }
+    eventoRepetirPreviaEl.replaceChildren(...linhas);
+}
+
+async function salvarEvento(evento) {
     evento.preventDefault();
     const dados = {
         titulo: eventoTituloEl.value,
@@ -4634,18 +4725,35 @@ function salvarEvento(evento) {
         descricao: eventoDescricaoEl.value,
         ...(idEventoEmEdicao !== null ? { concluido: eventoConcluidoEl.checked } : {})
     };
-    const erro = Agenda.validarEvento(dados);
+    const id = idEventoEmEdicao;
+    const editando = id !== null;
+    const frequencia = editando ? "" : eventoRepetirEl.value;
+    const vezes = Number(eventoVezesEl.value);
+    const erro = Agenda.validarEvento(dados) || (frequencia ? Agenda.validarRepeticao(frequencia, vezes) : null);
     if (erro) {
         eventoErroEl.textContent = erro;
         eventoErroEl.hidden = false;
         return;
     }
 
-    const editando = idEventoEmEdicao !== null;
+    // Um dos que se repetem: só este ou este e os próximos? ("Concluído" é sempre só deste)
+    let escopo = "uma";
+    const atual = eventos.find((item) => item.id === id);
+    const proximos = editando ? Agenda.proximosDaSerie(eventos, id) : [];
+    const mudou = atual && ["titulo", "data", "prioridade", "descricao"].some((campo) => dados[campo].trim() !== atual[campo]);
+    if (proximos.length > 0 && mudou) {
+        escopo = await perguntarEscopoDoEvento("editar", atual, proximos);
+        if (!escopo) return;
+    }
+
     const antes = fotografarDados();
-    const novaLista = editando
-        ? Agenda.editarEvento(eventos, idEventoEmEdicao, dados, new Date().toISOString())
-        : Agenda.adicionarEvento(eventos, dados, Math.max(Date.now(), ...eventos.map((item) => item.id + 1)));
+    const quando = new Date().toISOString();
+    const novoIdDoEvento = Math.max(Date.now(), ...eventos.map((item) => item.id + 1));
+    let novaLista;
+    if (escopo === "serie") novaLista = Agenda.editarSerie(eventos, id, dados, quando);
+    else if (editando) novaLista = Agenda.editarEvento(eventos, id, dados, quando);
+    else if (frequencia) novaLista = Agenda.adicionarSerie(eventos, dados, novoIdDoEvento, frequencia, vezes);
+    else novaLista = Agenda.adicionarEvento(eventos, dados, novoIdDoEvento);
     if (!Armazenamento.salvarEventos(novaLista)) {
         eventoErroEl.textContent = "Não foi possível salvar. Verifique se o navegador permite armazenamento local.";
         eventoErroEl.hidden = false;
@@ -4658,15 +4766,26 @@ function salvarEvento(evento) {
     const { inicio, fim } = Agenda.intervaloDaVisao(dataAgenda, visaoAgenda);
     if (dados.data < inicio || dados.data > fim) dataAgenda = dados.data;
     atualizarAgenda();
-    if (editando) mostrarAvisoComDesfazer(`Evento "${dados.titulo.trim()}" salvo.`, antes);
-    else mostrarAviso(`Evento "${dados.titulo.trim()}" marcado para ${Regras.formatarData(dados.data)}.`);
+    const titulo = dados.titulo.trim();
+    if (escopo === "serie") {
+        mostrarAvisoComDesfazer(`"${titulo}" e mais ${textoQuantidade(proximos.length, "evento salvo", "eventos salvos")}.`, antes);
+    } else if (editando) mostrarAvisoComDesfazer(`Evento "${titulo}" salvo.`, antes);
+    else if (frequencia) {
+        mostrarAvisoComDesfazer(`"${titulo}" marcado ${vezes} vezes, `
+            + `até ${Regras.formatarData(Agenda.avancar(dados.data, frequencia, vezes - 1))}.`, antes);
+    } else mostrarAviso(`Evento "${dados.titulo.trim()}" marcado para ${Regras.formatarData(dados.data)}.`);
 }
 
 async function excluirEvento(id) {
     const alvo = eventos.find((item) => item.id === id);
     if (!alvo) return false;
 
-    const confirmou = await confirmar({
+    const proximos = Agenda.proximosDaSerie(eventos, id);
+    let escopo = "uma";
+    if (proximos.length > 0) {
+        escopo = await perguntarEscopoDoEvento("excluir", alvo, proximos);
+        if (!escopo) return false;
+    } else if (!await confirmar({
         tipo: TIPO_CONFIRMACAO.EXCLUIR,
         titulo: "Excluir este evento?",
         texto: "Ele sai da agenda. As movimentações não mudam.",
@@ -4676,18 +4795,19 @@ async function excluirEvento(id) {
         ],
         alerta: ALERTA_EXCLUSAO,
         botao: "Excluir evento"
-    });
-    if (!confirmou) return false;
+    })) return false;
 
     const antes = fotografarDados();
-    const novaLista = Agenda.excluirEvento(eventos, id);
+    const novaLista = escopo === "serie" ? Agenda.excluirSerie(eventos, id) : Agenda.excluirEvento(eventos, id);
     if (!Armazenamento.salvarEventos(novaLista)) {
         mostrarAviso("Não foi possível excluir. Verifique se o navegador permite armazenamento local.", "erro");
         return false;
     }
     eventos = novaLista;
     atualizarAgenda();
-    mostrarAvisoComDesfazer(`Evento "${alvo.titulo}" excluído.`, antes);
+    mostrarAvisoComDesfazer(escopo === "serie"
+        ? `"${alvo.titulo}": ${proximos.length + 1} eventos excluídos.`
+        : `Evento "${alvo.titulo}" excluído.`, antes);
     return true;
 }
 

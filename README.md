@@ -28,6 +28,7 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 ### Organizar os dias
 - **Agenda** com visão de mês, semana e dia
 - Eventos comuns, importantes ou urgentes, que você marca como concluídos
+- Eventos que se **repetem** toda semana, todo mês ou todo ano, como aulas e aniversários
 - Os dias com movimentações têm um atalho para vê-las
 
 ### Anotar o que quiser
