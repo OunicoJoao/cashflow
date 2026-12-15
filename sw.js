@@ -8,7 +8,7 @@
  * "node scripts/versao.js" atualiza as duas linhas abaixo (a publicação no GitHub faz isso sozinha).
  */
 
-const VERSAO = "8bde0d8b28d5";
+const VERSAO = "b97a52616f4e";
 const ARQUIVOS = [
     "./",
     "manifest.webmanifest",

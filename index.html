@@ -957,6 +957,10 @@
     <section id="impressao-historico" class="impressao-historico" aria-hidden="true"></section>
 
     <!-- Aviso rápido (ex.: "Dados exportados") -->
-    <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+    <div id="aviso" class="aviso" role="status" aria-live="polite" hidden>
+        <span id="aviso-texto"></span>
+        <!-- Só depois de excluir, pagar, editar, importar... -->
+        <button type="button" id="btn-desfazer" class="btn-desfazer" hidden>Desfazer</button>
+    </div>
 </body>
 </html>

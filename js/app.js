@@ -97,6 +97,12 @@ const COR_BARRA_NAVEGADOR = Object.freeze({
 // Tempo que o aviso rápido fica na tela
 const DURACAO_AVISO_MS = 3500;
 
+// Com o botão "Desfazer", o aviso fica mais tempo
+const DURACAO_DESFAZER_MS = 10000;
+
+// Nas confirmações de exclusão
+const ALERTA_EXCLUSAO = "Dá para desfazer só enquanto o aviso com o botão \"Desfazer\" estiver na tela (10 segundos).";
+
 // Formatos dos relatórios: valores curtos nos gráficos ("R$ 15 mil") e porcentagens ("42%")
 const formatoCompacto = new Intl.NumberFormat("pt-BR", {
     style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1
@@ -233,6 +239,8 @@ const btnExportarEl = document.getElementById("btn-exportar");
 const btnImportarEl = document.getElementById("btn-importar");
 const arquivoImportarEl = document.getElementById("arquivo-importar");
 const avisoEl = document.getElementById("aviso");
+const avisoTextoEl = document.getElementById("aviso-texto");
+const btnDesfazerEl = document.getElementById("btn-desfazer");
 const painelSaldoEl = document.getElementById("painel-saldo");
 const painelPrincipalEl = document.getElementById("painel-principal");
 
@@ -408,6 +416,9 @@ let temaAtual = Armazenamento.carregarTema();
 
 // Guarda o timer do aviso para poder reiniciá-lo
 let timerAviso = null;
+
+// O que o botão "Desfazer" do aviso volta: { antes, depois } (ver fotografarDados) ou null
+let desfazivel = null;
 
 // Último relatório desenhado (usado para baixar o CSV)
 let relatorioAtual = null;
@@ -629,6 +640,11 @@ document.querySelectorAll("dialog [data-fechar]").forEach((botao) => {
     botao.addEventListener("click", () => botao.closest("dialog").close());
 });
 
+// Aviso com "Desfazer": o tempo para enquanto o mouse ou o foco do teclado está nele
+btnDesfazerEl.addEventListener("click", desfazer);
+["mouseenter", "focusin"].forEach((nome) => avisoEl.addEventListener(nome, () => clearTimeout(timerAviso)));
+["mouseleave", "focusout"].forEach((nome) => avisoEl.addEventListener(nome, contarTempoDoAviso));
+
 // Calculadora
 btnCalculadoraEl.addEventListener("click", () => alternarCalculadora(calculadoraPainelEl.hidden));
 document.getElementById("btn-fechar-calculadora").addEventListener("click", () => alternarCalculadora(false));
@@ -727,6 +743,7 @@ async function salvarEdicao(dados) {
         if (!escopo) return;
     }
 
+    const antes = fotografarDados();
     const quando = new Date().toISOString();
     // O pagamento ("Paga") vale só para esta parcela
     const comPagamento = dados.tipo === TIPO.SAIDA ? { ...dados, pago: pagaEl.checked } : dados;
@@ -740,9 +757,9 @@ async function salvarEdicao(dados) {
 
     sairModoEdicao();
     atualizarTela();
-    if (escopo === "serie") {
-        mostrarAviso(`Alterações salvas nesta e em mais ${proximas.length} ${proximas.length === 1 ? "parcela" : "parcelas"}.`);
-    }
+    mostrarAvisoComDesfazer(escopo === "serie"
+        ? `Alterações salvas nesta e em mais ${proximas.length} ${proximas.length === 1 ? "parcela" : "parcelas"}.`
+        : "Alterações salvas.", antes);
 }
 
 // Um id que ainda não existe; numa série, os ids seguintes também ficam livres
@@ -871,7 +888,7 @@ function esperarResposta(dialogo, form, lerResposta) {
 //   texto:       o que vai acontecer, em uma ou duas frases
 //   resumo:      linhas do quadro de destaque; cada linha é uma lista de partes ["Mercado", "10/12/2026"]
 //   lista:       nomes do que será afetado (mostra até MAX_ITENS_CONFIRMACAO e "e mais N")
-//   alerta:      aviso em vermelho ("Essa ação não pode ser desfeita.")
+//   alerta:      aviso em vermelho ("O saldo de hoje vai mudar.")
 //   dica:        observação pequena no fim
 //   botao:       texto do botão principal; cancelar: texto do botão de cancelar
 //   alternativa: texto de um terceiro botão (opcional)
@@ -1110,12 +1127,13 @@ async function excluirMovimentacao(id) {
                 [mov.descricao, Regras.formatarData(mov.data), valorComSinal(mov)],
                 [situacaoCurta(mov), ...(Regras.rotuloCategoria(mov) ? [Regras.rotuloCategoria(mov)] : [])]
             ],
-            alerta: "Essa ação não pode ser desfeita.",
+            alerta: ALERTA_EXCLUSAO,
             botao: "Excluir"
         });
         if (!confirmou) return;
     }
 
+    const antes = fotografarDados();
     const removidas = new Set(escopo === "serie" ? [id, ...proximas.map((item) => item.id)] : [id]);
     const novaLista = escopo === "serie"
         ? Regras.excluirSerie(movimentacoes, id)
@@ -1133,7 +1151,7 @@ async function excluirMovimentacao(id) {
     removidas.forEach((removida) => selecionadas.delete(removida));
 
     atualizarTela();
-    if (removidas.size > 1) mostrarAviso(`${removidas.size} parcelas excluídas.`);
+    mostrarAvisoComDesfazer(removidas.size > 1 ? `${removidas.size} parcelas excluídas.` : `"${mov.descricao}" excluída.`, antes);
 }
 
 // ---------- Gerenciador de categorias ----------
@@ -1442,6 +1460,7 @@ function salvarNovoNome(id) {
         cancelarRenomear();
         return;
     }
+    const antes = fotografarDados();
     const resultado = Regras.renomearCategoria(categorias, movimentacoes, id, campo.value);
     if (resultado.erro) {
         mostrarErroGerenciador(resultado.erro);
@@ -1461,9 +1480,9 @@ function salvarNovoNome(id) {
     mostrarErroGerenciador("");
     atualizarTela();
     gerenciadorListaEl.querySelector(`.gerenciador-escolher[data-id="${id}"]`)?.focus();
-    mostrarAviso(resultado.alteradas
+    mostrarAvisoComDesfazer(resultado.alteradas
         ? `"${item.nome}" agora é "${resultado.nome}" (${textoQuantidade(resultado.alteradas)} ${resultado.alteradas === 1 ? "atualizada" : "atualizadas"}).`
-        : `"${item.nome}" agora é "${resultado.nome}".`);
+        : `"${item.nome}" agora é "${resultado.nome}".`, antes);
 }
 
 async function excluirCategoria(id) {
@@ -1494,6 +1513,7 @@ async function excluirCategoria(id) {
     });
     if (!confirmou) return;
 
+    const antes = fotografarDados();
     const resultado = Regras.excluirCategoria(categorias, movimentacoes, id);
     if (resultado.erro || !salvarGerenciador(resultado.categorias, resultado.lista)) {
         mostrarErroGerenciador(resultado.erro || "Não foi possível salvar. Verifique se o navegador permite armazenamento local.");
@@ -1511,7 +1531,7 @@ async function excluirCategoria(id) {
     idRenomeando = null;
     atualizarTela();
     novaCategoriaEl.focus();
-    mostrarAviso(`${subcategoria ? "Subcategoria" : "Categoria"} "${item.nome}" excluída.`);
+    mostrarAvisoComDesfazer(`${subcategoria ? "Subcategoria" : "Categoria"} "${item.nome}" excluída.`, antes);
 }
 
 // ---------- Limpar tudo ----------
@@ -1529,7 +1549,7 @@ async function limparTudo() {
             [textoQuantidade(quantidade)],
             [`Entradas: ${exibirValor(entradas)}`, `Saídas: ${exibirValor(saidas)}`]
         ],
-        alerta: "Essa ação não pode ser desfeita.",
+        alerta: ALERTA_EXCLUSAO,
         dica: "Quer guardar uma cópia antes? Use \"Exportar antes\" para baixar um arquivo .json com tudo.",
         botao: "Apagar tudo",
         alternativa: "Exportar antes"
@@ -1540,6 +1560,7 @@ async function limparTudo() {
     }
     if (!resposta) return;
 
+    const antes = fotografarDados();
     if (!Armazenamento.removerTodasMovimentacoes()) {
         mostrarErro("Não foi possível apagar. Verifique se o navegador permite armazenamento local.");
         return;
@@ -1551,6 +1572,7 @@ async function limparTudo() {
     }
     resetarFiltros();
     atualizarTela();
+    mostrarAvisoComDesfazer(quantidade === 1 ? "1 movimentação apagada." : `${quantidade} movimentações apagadas.`, antes);
 }
 
 // ---------- #18 Consultar saldo ----------
@@ -2370,6 +2392,7 @@ function alternarPagamento(id) {
     const mov = movimentacoes.find((item) => item.id === id);
     if (!mov || mov.tipo !== TIPO.SAIDA) return;
 
+    const antes = fotografarDados();
     if (!salvar(Regras.alternarPagamento(movimentacoes, id, hoje()))) {
         mostrarAviso("Não foi possível salvar. Verifique se o navegador permite armazenamento local.", "erro");
         return;
@@ -2377,7 +2400,7 @@ function alternarPagamento(id) {
     if (idEmEdicao === id) acompanharPagamentoNoFormulario();
     atualizarTela();
     listaEl.querySelector(`.movimentacao[data-id="${id}"] .btn-pagar`)?.focus({ preventScroll: true });
-    mostrarAviso(mov.pago ? `"${mov.descricao}" voltou para "A pagar".` : `"${mov.descricao}" paga.`);
+    mostrarAvisoComDesfazer(mov.pago ? `"${mov.descricao}" voltou para "A pagar".` : `"${mov.descricao}" paga.`, antes);
 }
 
 // A movimentação aberta no formulário foi paga (ou voltou a ficar em aberto) pelo histórico:
@@ -2401,6 +2424,7 @@ function pagarSelecionadas() {
     const pagar = selecionadasEmAberto();
     if (pagar.length === 0) return;
 
+    const antes = fotografarDados();
     if (!salvar(Regras.marcarComoPagas(movimentacoes, pagar.map((mov) => mov.id), hoje()))) {
         mostrarAviso("Não foi possível salvar. Verifique se o navegador permite armazenamento local.", "erro");
         return;
@@ -2408,9 +2432,9 @@ function pagarSelecionadas() {
     if (idEmEdicao !== null && pagar.some((mov) => mov.id === idEmEdicao)) acompanharPagamentoNoFormulario();
     selecionadas.clear();
     atualizarTela();
-    mostrarAviso(pagar.length === 1
+    mostrarAvisoComDesfazer(pagar.length === 1
         ? `1 conta paga (${exibirValor(pagar[0].valor)}).`
-        : `${pagar.length} contas pagas (${exibirValor(Regras.calcularResumo(pagar).saidas)}).`);
+        : `${pagar.length} contas pagas (${exibirValor(Regras.calcularResumo(pagar).saidas)}).`, antes);
 }
 
 // ---------- Seleção de várias movimentações ----------
@@ -2493,11 +2517,12 @@ async function excluirSelecionadas() {
             ...(saidas ? [`Saídas: ${exibirValor(saidas)}`] : [])
         ]],
         lista: escolhidas.map((mov) => `${mov.descricao} · ${Regras.formatarData(mov.data)} · ${valorComSinal(mov)}`),
-        alerta: "Essa ação não pode ser desfeita.",
+        alerta: ALERTA_EXCLUSAO,
         botao: quantidade === 1 ? "Excluir" : `Excluir ${quantidade}`
     });
     if (!confirmou) return;
 
+    const antes = fotografarDados();
     const novaLista = Regras.excluirMovimentacoes(movimentacoes, selecionadas);
     if (!Armazenamento.salvarMovimentacoes(novaLista)) {
         mostrarAviso("Não foi possível excluir. Verifique se o navegador permite armazenamento local.", "erro");
@@ -2513,7 +2538,7 @@ async function excluirSelecionadas() {
 
     selecionadas.clear();
     atualizarTela();
-    mostrarAviso(quantidade === 1 ? "1 movimentação excluída." : `${quantidade} movimentações excluídas.`);
+    mostrarAvisoComDesfazer(quantidade === 1 ? "1 movimentação excluída." : `${quantidade} movimentações excluídas.`, antes);
 }
 
 // ---------- Mostrar / ocultar valores (botão "olho") ----------
@@ -3430,6 +3455,7 @@ async function confirmarExportar(evento) {
         return;
     }
 
+    const antes = fotografarDados();
     const { restantes } = Regras.removerPeriodo(movimentacoes, periodo);
     const novaLista = ajuste.movimentacao ? [...restantes, ajuste.movimentacao] : restantes;
     if (!Armazenamento.salvarMovimentacoes(novaLista)) {
@@ -3444,7 +3470,7 @@ async function confirmarExportar(evento) {
     selecionadas.clear();
     dialogoExportarEl.close();
     atualizarTela();
-    mostrarAviso(`${textoQuantidade(lista.length)} ${lista.length === 1 ? "exportada e removida" : "exportadas e removidas"}.`);
+    mostrarAvisoComDesfazer(`${textoQuantidade(lista.length)} ${lista.length === 1 ? "exportada e removida" : "exportadas e removidas"}.`, antes);
 }
 
 // ---------- #21 Importar dados (por período, incorporando ou substituindo) ----------
@@ -3795,13 +3821,14 @@ async function confirmarImportar(evento) {
                     ...(comNotas ? [textoNotas(notasEscolhidas.length)] : [])
                 ]
             ],
-            alerta: "Essa ação não pode ser desfeita.",
+            alerta: ALERTA_EXCLUSAO,
             dica: "Se quiser manter o que já tem e só acrescentar o que é novo, escolha \"Incorporar aos meus dados\".",
             botao: "Substituir tudo"
         });
         if (!confirmou) return;
     }
 
+    const antes = fotografarDados();
     const agora = Date.now();
     const opcoes = {
         modo,
@@ -3856,7 +3883,7 @@ async function confirmarImportar(evento) {
         const entraram = resultadoNotas.adicionadas + resultadoNotas.copias;
         mensagens.push(`Notas: ${textoQuantidade(entraram, "importada", "importadas")}.`);
     }
-    mostrarAviso(mensagens.join(" "));
+    mostrarAvisoComDesfazer(mensagens.join(" "), antes);
 }
 
 function mensagemImportacao(modo, resultado, comparacao) {
@@ -4235,6 +4262,7 @@ function tratarCliqueNaAgenda(evento) {
 function alternarConclusaoEvento(id) {
     const alvo = eventos.find((item) => item.id === id);
     if (!alvo) return;
+    const antes = fotografarDados();
     const novaLista = Agenda.alternarConclusao(eventos, id);
     if (!Armazenamento.salvarEventos(novaLista)) {
         mostrarAviso("Não foi possível salvar. Verifique se o navegador permite armazenamento local.", "erro");
@@ -4243,7 +4271,7 @@ function alternarConclusaoEvento(id) {
     eventos = novaLista;
     atualizarAgenda();
     agendaConteudoEl.querySelector(`.btn-concluir[data-id="${id}"]`)?.focus({ preventScroll: true });
-    mostrarAviso(alvo.concluido ? `"${alvo.titulo}" voltou a ficar pendente.` : `"${alvo.titulo}" concluído.`);
+    mostrarAvisoComDesfazer(alvo.concluido ? `"${alvo.titulo}" voltou a ficar pendente.` : `"${alvo.titulo}" concluído.`, antes);
 }
 
 // Atalho: abre a visão Mensal com o filtro De/Até só nesse dia (e os outros filtros limpos)
@@ -4311,6 +4339,7 @@ function salvarEvento(evento) {
     }
 
     const editando = idEventoEmEdicao !== null;
+    const antes = fotografarDados();
     const novaLista = editando
         ? Agenda.editarEvento(eventos, idEventoEmEdicao, dados, new Date().toISOString())
         : Agenda.adicionarEvento(eventos, dados, Math.max(Date.now(), ...eventos.map((item) => item.id + 1)));
@@ -4326,7 +4355,8 @@ function salvarEvento(evento) {
     const { inicio, fim } = Agenda.intervaloDaVisao(dataAgenda, visaoAgenda);
     if (dados.data < inicio || dados.data > fim) dataAgenda = dados.data;
     atualizarAgenda();
-    mostrarAviso(`Evento "${dados.titulo.trim()}" ${editando ? "salvo" : `marcado para ${Regras.formatarData(dados.data)}`}.`);
+    if (editando) mostrarAvisoComDesfazer(`Evento "${dados.titulo.trim()}" salvo.`, antes);
+    else mostrarAviso(`Evento "${dados.titulo.trim()}" marcado para ${Regras.formatarData(dados.data)}.`);
 }
 
 async function excluirEvento(id) {
@@ -4341,11 +4371,12 @@ async function excluirEvento(id) {
             [alvo.titulo, Regras.formatarData(alvo.data), Agenda.NOME_PRIORIDADE[alvo.prioridade]],
             ...(alvo.descricao ? [[alvo.descricao]] : [])
         ],
-        alerta: "Essa ação não pode ser desfeita.",
+        alerta: ALERTA_EXCLUSAO,
         botao: "Excluir evento"
     });
     if (!confirmou) return false;
 
+    const antes = fotografarDados();
     const novaLista = Agenda.excluirEvento(eventos, id);
     if (!Armazenamento.salvarEventos(novaLista)) {
         mostrarAviso("Não foi possível excluir. Verifique se o navegador permite armazenamento local.", "erro");
@@ -4353,7 +4384,7 @@ async function excluirEvento(id) {
     }
     eventos = novaLista;
     atualizarAgenda();
-    mostrarAviso(`Evento "${alvo.titulo}" excluído.`);
+    mostrarAvisoComDesfazer(`Evento "${alvo.titulo}" excluído.`, antes);
     return true;
 }
 
@@ -4603,12 +4634,14 @@ async function excluirNota(id) {
             titulo: "Excluir esta nota?",
             texto: "A página inteira é apagada.",
             resumo: [[Notas.tituloDaNota(nota)], ...(resumo ? [[resumo]] : [])],
-            alerta: "Essa ação não pode ser desfeita.",
+            alerta: ALERTA_EXCLUSAO,
             botao: "Excluir nota"
         });
         if (!confirmou) return;
     }
 
+    if (gravada) salvarNotaAberta();
+    const antes = fotografarDados();
     const novaLista = Notas.excluirNota(notas, id);
     if (!Armazenamento.salvarNotas(novaLista)) {
         mostrarAviso("Não foi possível excluir. Verifique se o navegador permite armazenamento local.", "erro");
@@ -4619,7 +4652,7 @@ async function excluirNota(id) {
     notaAberta = null;
     notaMudou = false;
     atualizarNotas();
-    if (gravada) mostrarAviso(`Nota "${Notas.tituloDaNota(nota)}" excluída.`);
+    if (gravada) mostrarAvisoComDesfazer(`Nota "${Notas.tituloDaNota(nota)}" excluída.`, antes);
 }
 
 function focarFimDoCampo(campo) {
@@ -4653,14 +4686,91 @@ function prepararCampoDaNota(campo, nome, limite, irParaCima, irParaBaixo) {
 
 // Mostra uma mensagem por alguns segundos no canto da tela
 function mostrarAviso(mensagem, tipo = "sucesso") {
-    avisoEl.textContent = mensagem;
+    desfazivel = null;
+    avisoTextoEl.textContent = mensagem;
+    btnDesfazerEl.hidden = true;
     avisoEl.classList.toggle("erro", tipo === "erro");
     avisoEl.hidden = false;
+    contarTempoDoAviso();
+}
 
+function contarTempoDoAviso() {
     clearTimeout(timerAviso);
     timerAviso = setTimeout(() => {
         avisoEl.hidden = true;
-    }, DURACAO_AVISO_MS);
+        desfazivel = null;
+    }, desfazivel ? DURACAO_DESFAZER_MS : DURACAO_AVISO_MS);
+}
+
+// ---------- Desfazer ----------
+
+// Os dados neste momento. As listas nunca são alteradas (cada mudança cria outra), então
+// guardar a referência já é guardar uma cópia.
+function fotografarDados() {
+    return { movimentacoes, categorias, eventos, notas };
+}
+
+// Aviso de uma mudança que já foi feita, com o botão para voltar ao que era em "antes"
+function mostrarAvisoComDesfazer(mensagem, antes) {
+    mostrarAviso(mensagem);
+    desfazivel = { antes, depois: fotografarDados() };
+    btnDesfazerEl.hidden = false;
+    contarTempoDoAviso();
+}
+
+function gravarDados(dados, nomes) {
+    const GRAVAR = {
+        movimentacoes: Armazenamento.salvarMovimentacoes,
+        categorias: Armazenamento.salvarCategorias,
+        eventos: Armazenamento.salvarEventos,
+        notas: Armazenamento.salvarNotas
+    };
+    return nomes.every((nome) => GRAVAR[nome](dados[nome]));
+}
+
+// A categoria escolhida no formulário acompanha o desfazer: volta ao nome antigo (se foi
+// renomeada) ou sai (se deixou de existir). Senão, registrar recriaria a categoria.
+function voltarCategoriaDoFormulario(categoriasDeAntes) {
+    const trocada = categoriasDeAntes.find((item) => Regras.mesmoNome(item.nome, categoriaEl.value));
+    const categoria = categorias.find((item) => item.id === trocada?.id);
+    const subTrocada = trocada?.subcategorias.find((item) => Regras.mesmoNome(item.nome, subcategoriaEl.value));
+    const subcategoria = categoria?.subcategorias.find((item) => item.id === subTrocada?.id);
+    categoriaEl.value = categoria?.nome || "";
+    subcategoriaEl.value = subcategoria?.nome || "";
+}
+
+function desfazer() {
+    if (!desfazivel) return;
+    const { antes, depois } = desfazivel;
+    const atuais = fotografarDados();
+    const mudados = Object.keys(antes).filter((nome) => antes[nome] !== depois[nome]);
+
+    // Algo novo foi gravado depois: voltar a lista antiga apagaria essa mudança
+    if (mudados.some((nome) => atuais[nome] !== depois[nome])) {
+        mostrarAviso("Não dá mais para desfazer: os dados já mudaram depois disso.", "erro");
+        return;
+    }
+    if (!gravarDados(antes, mudados)) {
+        gravarDados(atuais, mudados);
+        mostrarAviso("Não foi possível desfazer. O navegador pode estar sem espaço.", "erro");
+        return;
+    }
+    ({ movimentacoes, categorias, eventos, notas } = { ...atuais, ...Object.fromEntries(mudados.map((nome) => [nome, antes[nome]])) });
+
+    if (mudados.includes("categorias")) voltarCategoriaDoFormulario(depois.categorias);
+
+    // O que está aberto pode ter deixado de existir (ex.: veio na importação desfeita)
+    if (idEmEdicao !== null) {
+        if (movimentacoes.some((mov) => mov.id === idEmEdicao)) acompanharPagamentoNoFormulario();
+        else sairModoEdicao();
+    }
+    if (notaAberta && !notaEhNova && !notas.some((nota) => nota.id === notaAberta.id)) {
+        clearTimeout(timerNota);
+        notaAberta = null;
+        notaMudou = false;
+    }
+    atualizarTela();
+    mostrarAviso("Desfeito.");
 }
 
 // ---------- Utilitários da tela ----------

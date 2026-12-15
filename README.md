@@ -38,6 +38,9 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 - **Calculadora** ao lado das abas, para usar com o mouse, o toque ou o teclado
 - Ela continua aberta enquanto você troca de aba ou preenche uma movimentação
 
+### Voltar atrás
+- Excluiu, pagou, editou ou importou algo sem querer? O aviso que aparece traz o botão **Desfazer** por 10 segundos
+
 ### Do seu jeito
 - Modo **claro** e **noturno**
 - Botão de olho para **ocultar os valores** em público

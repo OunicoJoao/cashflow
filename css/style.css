@@ -442,6 +442,38 @@ body {
     animation: subirAviso 0.25s ease;
 }
 
+.aviso:has(.btn-desfazer:not([hidden])) {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: max-content;
+    padding-right: 12px;
+}
+
+.btn-desfazer {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    background: none;
+    color: #FFF;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.btn-desfazer:hover,
+.btn-desfazer:focus-visible {
+    background-color: rgba(255, 255, 255, 0.15);
+    outline: none;
+}
+
+.btn-desfazer:focus-visible {
+    box-shadow: 0 0 0 3px var(--foco-anel);
+}
+
 .aviso.erro {
     background-color: var(--aviso-erro-fundo);
 }
