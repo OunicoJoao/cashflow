@@ -15,6 +15,10 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 - **Parcelar** uma compra: você informa o total e em quantas vezes, e cada parcela entra no mês certo
 - **Buscar** no histórico pelo nome ou pela categoria e filtrar por tipo, situação, mês ou período
 
+### Gastar dentro do planejado
+- Defina um **limite por mês** para cada categoria e veja na aba Mensal quanto já usou e quanto resta
+- A barra muda de cor quando o gasto chega a 80% do limite e quando passa dele. As contas em aberto também contam
+
 ### Não esquecer das contas
 - Cada saída tem um vencimento e pode estar **paga** ou **em aberto**
 - As cores mostram a situação: **verde** para paga, **âmbar** para a que vence hoje e **vermelho** para a atrasada

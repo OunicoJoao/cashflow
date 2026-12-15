@@ -243,6 +243,17 @@
             </div>
         </section>
 
+        <!-- Limite de gastos por categoria no mês: só aparece na visão mensal -->
+        <section id="limites" class="limites" aria-labelledby="titulo-limites" hidden>
+            <div class="limites-cabecalho">
+                <h2 id="titulo-limites">Limites do mês</h2>
+                <button type="button" id="btn-definir-limites" class="btn-secundario">Definir limites</button>
+            </div>
+            <p id="limites-vazio" class="limites-vazio" hidden>Escolha quanto quer gastar por mês em cada categoria e acompanhe aqui.</p>
+            <!--Uma linha por categoria com limite, adicionada via Javascript-->
+            <ul id="limites-lista" class="limites-lista"></ul>
+        </section>
+
         <!-- Relatórios: só aparece na aba "Relatórios" (no lugar do saldo, do histórico e do formulário) -->
         <section id="relatorio" class="relatorio" aria-labelledby="titulo-relatorio" hidden>
             <div class="relatorio-cabecalho">
@@ -936,6 +947,35 @@
     </dialog>
 
     <!-- Editar ou excluir uma movimentação recorrente: só esta ou esta e as próximas -->
+    <dialog id="dialogo-limites" class="dialogo dialogo-pequeno" aria-labelledby="titulo-dialogo-limites">
+        <form id="form-limites" class="dialogo-conteudo" novalidate>
+            <div class="limites-topo">
+                <div>
+                    <h2 id="titulo-dialogo-limites">Limites de gastos por mês</h2>
+                    <p class="dialogo-texto">Adicione uma categoria e digite quanto quer gastar nela. Vale para todos os meses.</p>
+                </div>
+                <button type="button" class="btn-acao btn-x" data-fechar aria-label="Fechar" title="Fechar">×</button>
+            </div>
+
+            <!-- Adicionar: abre a lista das categorias que ainda não têm limite -->
+            <div class="limites-adicionar">
+                <button type="button" id="btn-adicionar-limite" class="btn-criar-categoria" autofocus aria-expanded="false" aria-controls="limites-opcoes">
+                    <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                    Adicionar
+                </button>
+                <ul id="limites-opcoes" class="gerenciador-lista limites-opcoes" aria-label="Categorias sem limite" hidden></ul>
+            </div>
+
+            <!-- Os limites: nome, valor e × para excluir -->
+            <p id="limites-campos-vazio" class="limites-vazio" hidden>Nenhum limite ainda. Clique em "Adicionar" e escolha uma categoria.</p>
+            <ul id="limites-campos" class="limites-campos"></ul>
+            <p id="limites-erro" class="mensagem-erro" role="alert" hidden></p>
+            <div class="dialogo-botoes">
+                <button type="button" class="btn-cancelar" data-fechar>Cancelar</button>
+                <button type="submit">Salvar</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="dialogo-serie" class="dialogo dialogo-pequeno" aria-labelledby="titulo-serie">
         <form id="form-serie" class="dialogo-conteudo" novalidate>
             <h2 id="titulo-serie">Movimentação recorrente</h2>

@@ -37,7 +37,8 @@
  *   ou atrasada). Entradas não têm esses campos: continuam contando pela data.
  *
  * Categorias cadastradas (gerenciador de categorias), guardadas à parte:
- *   [{ id, nome, subcategorias: [{ id, nome }] }]
+ *   [{ id, nome, limite?, subcategorias: [{ id, nome }] }]
+ *   limite = quanto a pessoa quer gastar por mês na categoria (só existe se foi definido)
  *   As movimentações continuam guardando o NOME da categoria e da subcategoria.
  */
 
@@ -114,7 +115,8 @@ const Regras = (function () {
     // v4: saídas com "pago" e "dataPagamento"
     // v5: pode levar também os eventos da Agenda ("eventos")
     // v6: pode levar também as notas ("notas") (arquivos v1 a v5 continuam aceitos)
-    const VERSAO_EXPORTACAO = 6;
+    // v7: leva também os limites de gastos por categoria ("limites")
+    const VERSAO_EXPORTACAO = 7;
 
     // Como escolher o período (relatórios, exportar e importar)
     const TIPO_PERIODO = Object.freeze({
@@ -430,9 +432,107 @@ const Regras = (function () {
                 ids.add(idSub);
                 subcategorias.push({ id: idSub, nome: textoLimpo(sub.nome) });
             });
-            categorias.push({ id, nome: textoLimpo(item.nome), subcategorias });
+            const limite = limiteValido(item.limite) ? { limite: arredondarCentavos(item.limite) } : {};
+            categorias.push({ id, nome: textoLimpo(item.nome), ...limite, subcategorias });
         });
         return ordenarCategorias(categorias);
+    }
+
+    // ---------- Limite de gastos por categoria (por mês) ----------
+
+    // A partir de quanto do limite o app avisa que está perto
+    const LIMITE_PERTO = 80; // %
+
+    const SITUACAO_LIMITE = Object.freeze({ DENTRO: "dentro", PERTO: "perto", PASSOU: "passou" });
+
+    function limiteValido(valor) {
+        return Number.isFinite(valor) && Math.round(valor * 100) > 0 && valor <= LIMITES.VALOR_MAX;
+    }
+
+    function comLimite(categoria, valor) {
+        if (limiteValido(valor)) return { ...categoria, limite: arredondarCentavos(valor) };
+        const semLimite = { ...categoria };
+        delete semLimite.limite;
+        return semLimite;
+    }
+
+    // valores: Map de id da categoria -> limite (0 = sem limite). Quem não está no Map não muda.
+    function definirLimites(categorias, valores) {
+        return categorias.map((categoria) => (
+            valores.has(categoria.id) ? comLimite(categoria, valores.get(categoria.id)) : categoria
+        ));
+    }
+
+    // Saídas da categoria no mês, pagas e em aberto (o ajuste de saldo não é um gasto)
+    function gastosDaCategoria(lista, nome, anoMes) {
+        const saidas = lista.filter((mov) => mov.tipo === TIPO.SAIDA && !mov.ajuste
+            && mov.data.slice(0, 7) === anoMes && mesmoNome(mov.categoria, nome));
+        return { gasto: calcularResumo(saidas).saidas, aberto: calcularResumo(saidas.filter(emAberto)).saidas };
+    }
+
+    // Como está cada categoria com limite no mês, da mais perto de estourar para a mais folgada:
+    // [{ id, nome, limite, gasto, aberto, diferenca, percentual, situacao }]
+    function usoDosLimites(categorias, lista, anoMes) {
+        return categorias
+            .filter((categoria) => categoria.limite)
+            .map(({ id, nome, limite }) => {
+                const { gasto, aberto } = gastosDaCategoria(lista, nome, anoMes);
+                // Conta em centavos: 230 de 100 dá 230%, e não 229,99%
+                const centavosGastos = Math.round(gasto * 100);
+                const centavosLimite = Math.round(limite * 100);
+                const percentual = Math.floor(centavosGastos * 100 / centavosLimite);
+                let situacao = SITUACAO_LIMITE.DENTRO;
+                if (gasto > limite) situacao = SITUACAO_LIMITE.PASSOU;
+                else if (percentual >= LIMITE_PERTO) situacao = SITUACAO_LIMITE.PERTO;
+                return {
+                    id, nome, limite, gasto, aberto, situacao,
+                    diferenca: Math.abs(centavosLimite - centavosGastos) / 100,
+                    // Para baixo: 99,9% não aparece como 100%. Passou por centavos: pelo menos 101%
+                    percentual: gasto > limite ? Math.max(101, percentual) : percentual
+                };
+            })
+            .sort((a, b) => b.gasto / b.limite - a.gasto / a.limite || compararNomes(a, b));
+    }
+
+    // Para o arquivo exportado: [{ categoria, valor }]
+    function listarLimites(categorias) {
+        return categorias.filter((item) => item.limite).map((item) => ({ categoria: item.nome, valor: item.limite }));
+    }
+
+    // Limites válidos do arquivo, sem repetir a categoria. Arquivo sem limites: lista vazia.
+    function lerLimitesDoArquivo(conteudo) {
+        const limites = [];
+        (Array.isArray(conteudo?.limites) ? conteudo.limites : []).forEach((item) => {
+            const categoria = typeof item?.categoria === "string" ? textoLimpo(item.categoria) : "";
+            if (!categoria || categoria.length > LIMITES.CATEGORIA_MAX || !limiteValido(item.valor)
+                || limites.some((atual) => mesmoNome(atual.categoria, categoria))) return;
+            limites.push({ categoria, valor: arredondarCentavos(item.valor) });
+        });
+        return limites;
+    }
+
+    // Traz os limites do arquivo, criando a categoria que faltar. Os que a pessoa já definiu
+    // ficam como estão, a não ser com substituirTudo (ficam só os do arquivo).
+    // Devolve { categorias, novos, mantidos, mudou }.
+    function importarLimites(categorias, limites, substituirTudo = false) {
+        let resultado = substituirTudo ? categorias.map((item) => comLimite(item, 0)) : categorias;
+        let novos = 0;
+        let mantidos = 0;
+        limites.forEach(({ categoria, valor }) => {
+            let atual = resultado.find((item) => mesmoNome(item.nome, categoria));
+            if (atual?.limite) {
+                if (atual.limite !== valor) mantidos++;
+                return;
+            }
+            if (!atual) {
+                atual = { id: proximoIdCategoria(resultado), nome: categoria, subcategorias: [] };
+                resultado = [...resultado, atual];
+            }
+            resultado = resultado.map((item) => (item.id === atual.id ? comLimite(item, valor) : item));
+            novos++;
+        });
+        const mudou = JSON.stringify(listarLimites(ordenarCategorias(resultado))) !== JSON.stringify(listarLimites(categorias));
+        return { categorias: mudou ? ordenarCategorias(resultado) : categorias, novos, mantidos, mudou };
     }
 
     // Próximo id livre (maior id dos dois níveis + 1)
@@ -1181,7 +1281,8 @@ const Regras = (function () {
     // periodo: { inicio, fim } exportado (null = todos os dados)
     // eventos: eventos da Agenda que vão junto (null = o arquivo não leva a agenda)
     // notas: notas que vão junto (null = o arquivo não leva as notas)
-    function montarExportacao(lista, exportadoEm, periodo = null, eventos = null, notas = null) {
+    // limites: limites por categoria, de listarLimites (só entram se houver algum)
+    function montarExportacao(lista, exportadoEm, periodo = null, eventos = null, notas = null, limites = []) {
         const { entradas, saidas, saldo } = calcularResumo(lista);
         return {
             app: "cashflow",
@@ -1200,7 +1301,8 @@ const Regras = (function () {
             },
             movimentacoes: lista,
             ...(eventos ? { eventos } : {}),
-            ...(notas ? { notas } : {})
+            ...(notas ? { notas } : {}),
+            ...(limites.length ? { limites } : {})
         };
     }
 
@@ -1570,6 +1672,13 @@ const Regras = (function () {
         rotuloParcela,
         mesmoNome,
         lerCategorias,
+        SITUACAO_LIMITE,
+        definirLimites,
+        gastosDaCategoria,
+        usoDosLimites,
+        listarLimites,
+        lerLimitesDoArquivo,
+        importarLimites,
         sincronizarCategorias,
         validarNomeCategoria,
         contarUsoCategoria,

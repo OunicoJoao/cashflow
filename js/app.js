@@ -248,6 +248,19 @@ const painelSaldoEl = document.getElementById("painel-saldo");
 const painelPrincipalEl = document.getElementById("painel-principal");
 
 // Calculadora
+// Limites de gastos por categoria (visão mensal)
+const limitesEl = document.getElementById("limites");
+const limitesVazioEl = document.getElementById("limites-vazio");
+const limitesListaEl = document.getElementById("limites-lista");
+const btnDefinirLimitesEl = document.getElementById("btn-definir-limites");
+const dialogoLimitesEl = document.getElementById("dialogo-limites");
+const formLimitesEl = document.getElementById("form-limites");
+const limitesCamposEl = document.getElementById("limites-campos");
+const limitesCamposVazioEl = document.getElementById("limites-campos-vazio");
+const btnAdicionarLimiteEl = document.getElementById("btn-adicionar-limite");
+const limitesOpcoesEl = document.getElementById("limites-opcoes");
+const limitesErroEl = document.getElementById("limites-erro");
+
 const btnCalculadoraEl = document.getElementById("btn-calculadora");
 const calculadoraPainelEl = document.getElementById("calculadora-painel");
 const calculadoraVisorEl = document.getElementById("calculadora-visor");
@@ -650,6 +663,20 @@ document.querySelectorAll("dialog [data-fechar]").forEach((botao) => {
     botao.addEventListener("click", () => botao.closest("dialog").close());
 });
 
+// Limites de gastos por categoria
+btnDefinirLimitesEl.addEventListener("click", abrirLimites);
+formLimitesEl.addEventListener("submit", salvarLimites);
+btnAdicionarLimiteEl.addEventListener("click", () => mostrarOpcoesDeLimite(limitesOpcoesEl.hidden));
+limitesOpcoesEl.addEventListener("click", adicionarLimite);
+limitesCamposEl.addEventListener("click", tirarLimite);
+// Esc com a lista de categorias aberta fecha só a lista
+dialogoLimitesEl.addEventListener("cancel", (evento) => {
+    if (limitesOpcoesEl.hidden) return;
+    evento.preventDefault();
+    mostrarOpcoesDeLimite(false);
+    btnAdicionarLimiteEl.focus();
+});
+
 // Aviso com "Desfazer": o tempo para enquanto o mouse ou o foco do teclado está nele
 btnDesfazerEl.addEventListener("click", desfazer);
 ["mouseenter", "focusin"].forEach((nome) => avisoEl.addEventListener(nome, () => clearTimeout(timerAviso)));
@@ -729,16 +756,19 @@ async function registrarMovimentacao(evento) {
 
     sairModoEdicao();
     atualizarTela();
+    const sobreLimite = avisoDoLimite(novas[0]);
     if (parcelar) {
         mostrarAviso(`"${novas[0].descricao}": ${exibirValor(dados.valor)} em ${repeticoes} parcelas, `
-            + `até ${Regras.formatarData(novas[novas.length - 1].data)}${paga ? " (a primeira já paga)" : ""}.`);
+            + `até ${Regras.formatarData(novas[novas.length - 1].data)}${paga ? " (a primeira já paga)" : ""}.${sobreLimite}`);
     } else if (repeticoes > 1) {
         const ultima = Regras.formatarData(novas[novas.length - 1].data);
         mostrarAviso(saida
-            ? `${repeticoes} saídas registradas, uma por mês, até ${ultima}${paga ? " (a primeira já paga)" : ""}.`
+            ? `${repeticoes} saídas registradas, uma por mês, até ${ultima}${paga ? " (a primeira já paga)" : ""}.${sobreLimite}`
             : `${repeticoes} movimentações registradas, uma por mês, até ${ultima}.`);
     } else if (saida && !paga) {
-        mostrarAviso(`"${novas[0].descricao}" ficou em "A pagar", com vencimento em ${Regras.formatarData(novas[0].data)}.`);
+        mostrarAviso(`"${novas[0].descricao}" ficou em "A pagar", com vencimento em ${Regras.formatarData(novas[0].data)}.${sobreLimite}`);
+    } else if (sobreLimite) {
+        mostrarAviso(`"${novas[0].descricao}" registrada.${sobreLimite}`);
     }
 }
 
@@ -788,10 +818,10 @@ function novoId() {
 
 // Formata enquanto a pessoa digita, como numa maquininha: os dígitos entram pelos centavos
 // (1 -> 0,01; 10 -> 0,10; 100 -> 1,00). Apagar tira o último dígito.
-function formatarCampoValor() {
-    valorEl.value = Regras.formatarValorDigitado(valorEl.value);
-    const fim = valorEl.value.length;
-    valorEl.setSelectionRange(fim, fim);
+function formatarCampoValor({ currentTarget: campo }) {
+    campo.value = Regras.formatarValorDigitado(campo.value);
+    const fim = campo.value.length;
+    campo.setSelectionRange(fim, fim);
 }
 
 // Colar "10,50" ou "R$ 1.234,56" traz o valor inteiro, e não dígito por dígito
@@ -799,8 +829,9 @@ function colarValor(evento) {
     evento.preventDefault();
     const valor = Regras.lerValorColado(evento.clipboardData ? evento.clipboardData.getData("text") : "");
     if (valor === null || valor > LIMITES.VALOR_MAX) return;
-    valorEl.value = Regras.valorParaCampo(valor);
-    valorEl.dispatchEvent(new Event("input", { bubbles: true }));
+    const campo = evento.currentTarget;
+    campo.value = Regras.valorParaCampo(valor);
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function lerFormulario() {
@@ -1723,6 +1754,203 @@ function criarLinhaDeTexto(partes) {
 }
 
 // ---------- Visão Geral / Mensal ----------
+
+// ---------- Limites de gastos por categoria ----------
+
+// Categorias que podem ter limite (a do ajuste de saldo não é um gasto)
+function categoriasDeGasto() {
+    return categorias.filter((item) => !Regras.mesmoNome(item.nome, Regras.CATEGORIA_AJUSTE));
+}
+
+function desenharLimites() {
+    limitesEl.hidden = visao !== VISAO.MENSAL || categoriasDeGasto().length === 0;
+    if (limitesEl.hidden) return;
+
+    const usos = Regras.usoDosLimites(categorias, movimentacoes, mesVisao);
+    limitesVazioEl.hidden = usos.length > 0;
+    limitesListaEl.hidden = usos.length === 0;
+    btnDefinirLimitesEl.textContent = usos.length ? "Editar limites" : "Definir limites";
+    limitesListaEl.replaceChildren(...usos.map(criarLinhaDoLimite));
+}
+
+function criarLinhaDoLimite(uso) {
+    const li = document.createElement("li");
+    li.className = `limite ${uso.situacao}`;
+
+    const topo = document.createElement("div");
+    topo.className = "limite-topo";
+    const nome = document.createElement("strong");
+    nome.textContent = uso.nome;
+    const valores = document.createElement("span");
+    valores.textContent = `${exibirValor(uso.gasto)} de ${exibirValor(uso.limite)}`;
+    topo.append(nome, valores);
+
+    // Barra: o que já foi pago e, mais claro, o que ainda está em aberto
+    const barra = document.createElement("div");
+    barra.className = "limite-barra";
+    barra.setAttribute("aria-hidden", "true");
+    const total = Math.max(uso.gasto, uso.limite);
+    [["pago", uso.gasto - uso.aberto], ["aberto", uso.aberto]].forEach(([classe, valor]) => {
+        const parte = document.createElement("span");
+        parte.className = classe;
+        parte.style.width = `${(valor / total) * 100}%`;
+        barra.append(parte);
+    });
+
+    const detalhe = criarLinhaDeTexto([
+        `${uso.percentual}%`,
+        textoDoLimite(uso),
+        ...(uso.aberto ? [`${exibirValor(uso.aberto)} ainda a pagar`] : [])
+    ]);
+    detalhe.classList.add("limite-detalhe");
+    li.append(topo, barra, detalhe);
+    return li;
+}
+
+function textoDoLimite({ situacao, diferenca }) {
+    if (situacao === Regras.SITUACAO_LIMITE.PASSOU) return `passou ${exibirValor(diferenca)}`;
+    if (diferenca === 0) return "chegou ao limite";
+    return `${mesVisao < mesDeHoje() ? "sobraram" : "restam"} ${exibirValor(diferenca)}`;
+}
+
+// Para o fim do aviso de registro: " Alimentação passou R$ 50,00 do limite de dezembro." ou ""
+function avisoDoLimite(mov) {
+    if (mov.tipo !== TIPO.SAIDA || !mov.categoria) return "";
+    const anoMes = mov.data.slice(0, 7);
+    const uso = Regras.usoDosLimites(categorias, movimentacoes, anoMes).find((item) => Regras.mesmoNome(item.nome, mov.categoria));
+    if (!uso || uso.situacao === Regras.SITUACAO_LIMITE.DENTRO) return "";
+    const mes = Regras.formatarMes(anoMes).split(" ")[0].toLowerCase();
+    return uso.situacao === Regras.SITUACAO_LIMITE.PASSOU
+        ? ` ${uso.nome} passou ${exibirValor(uso.diferenca)} do limite de ${mes}.`
+        : ` ${uso.nome} já usou ${uso.percentual}% do limite de ${mes}.`;
+}
+
+function abrirLimites() {
+    limitesErroEl.hidden = true;
+    limitesCamposEl.replaceChildren(...categoriasDeGasto().filter((item) => item.limite).map(criarCampoDoLimite));
+    mostrarOpcoesDeLimite(false);
+    atualizarCamposDoLimite();
+    dialogoLimitesEl.showModal();
+}
+
+// Categorias que ainda não estão na lista de limites do diálogo
+function categoriasSemLimite() {
+    return categoriasDeGasto().filter((item) => !limitesCamposEl.querySelector(`input[data-id="${item.id}"]`));
+}
+
+function gastoNoMesDaVisao(categoria) {
+    return `${exibirValor(Regras.gastosDaCategoria(movimentacoes, categoria.nome, mesVisao).gasto)} em `
+        + Regras.formatarMes(mesVisao).split(" ")[0].toLowerCase();
+}
+
+function atualizarCamposDoLimite() {
+    limitesCamposVazioEl.hidden = limitesCamposEl.children.length > 0;
+    limitesCamposEl.hidden = !limitesCamposVazioEl.hidden;
+    btnAdicionarLimiteEl.disabled = categoriasSemLimite().length === 0;
+    btnAdicionarLimiteEl.title = btnAdicionarLimiteEl.disabled ? "Todas as categorias já têm limite" : "";
+}
+
+function mostrarOpcoesDeLimite(mostrar) {
+    limitesOpcoesEl.hidden = !mostrar;
+    btnAdicionarLimiteEl.setAttribute("aria-expanded", String(mostrar));
+    if (!mostrar) return;
+    limitesOpcoesEl.replaceChildren(...categoriasSemLimite().map((categoria) => {
+        const li = document.createElement("li");
+        li.className = "gerenciador-item";
+        const escolher = criarBotaoEscolher(categoria.nome, gastoNoMesDaVisao(categoria));
+        escolher.dataset.id = categoria.id;
+        li.append(escolher);
+        return li;
+    }));
+    limitesOpcoesEl.scrollTop = 0;
+}
+
+// A categoria escolhida entra no topo da lista, pronta para digitar o valor
+function adicionarLimite(evento) {
+    const id = Number(evento.target.closest("[data-id]")?.dataset.id);
+    const categoria = categoriasSemLimite().find((item) => item.id === id);
+    if (!categoria) return;
+    const li = criarCampoDoLimite(categoria);
+    limitesCamposEl.prepend(li);
+    mostrarOpcoesDeLimite(false);
+    atualizarCamposDoLimite();
+    limitesCamposEl.scrollTop = 0;
+    li.querySelector("input").focus();
+}
+
+// Tira da lista; só vale de verdade ao salvar
+function tirarLimite(evento) {
+    const botao = evento.target.closest('[data-acao="excluir"]');
+    if (!botao) return;
+    botao.closest("li").remove();
+    limitesErroEl.hidden = true;
+    mostrarOpcoesDeLimite(false);
+    atualizarCamposDoLimite();
+    btnAdicionarLimiteEl.focus();
+}
+
+function criarCampoDoLimite(categoria) {
+    const li = document.createElement("li");
+    const rotulo = document.createElement("label");
+    rotulo.htmlFor = `limite-${categoria.id}`;
+    rotulo.textContent = categoria.nome;
+    const gasto = document.createElement("small");
+    gasto.textContent = gastoNoMesDaVisao(categoria);
+    rotulo.append(gasto);
+
+    const campo = document.createElement("input");
+    campo.type = "text";
+    campo.id = rotulo.htmlFor;
+    campo.dataset.id = categoria.id;
+    campo.inputMode = "numeric";
+    campo.autocomplete = "off";
+    campo.placeholder = "0,00";
+    campo.value = categoria.limite ? Regras.valorParaCampo(categoria.limite) : "";
+    campo.addEventListener("input", formatarCampoValor);
+    campo.addEventListener("paste", colarValor);
+    li.append(rotulo, campo, criarBotaoAcao("excluir", "×", `Excluir o limite de ${categoria.nome}`, categoria.id));
+    return li;
+}
+
+function mostrarErroDosLimites(mensagem, campo = null) {
+    limitesErroEl.textContent = mensagem;
+    limitesErroEl.hidden = false;
+    campo?.focus();
+}
+
+function salvarLimites(evento) {
+    evento.preventDefault();
+    // Quem não está na lista fica sem limite
+    const valores = new Map(categoriasDeGasto().map((item) => [item.id, 0]));
+    for (const campo of limitesCamposEl.querySelectorAll("input")) {
+        const valor = Regras.lerValorDigitado(campo.value);
+        const nome = categorias.find((item) => item.id === Number(campo.dataset.id)).nome;
+        if (valor === 0) {
+            mostrarErroDosLimites(`Digite o limite de "${nome}" ou exclua no ×.`, campo);
+            return;
+        }
+        if (valor > LIMITES.VALOR_MAX) {
+            mostrarErroDosLimites(`O limite máximo é ${Regras.formatarMoeda(LIMITES.VALOR_MAX)}.`, campo);
+            return;
+        }
+        valores.set(Number(campo.dataset.id), valor);
+    }
+
+    const novas = Regras.definirLimites(categorias, valores);
+    if (JSON.stringify(Regras.listarLimites(novas)) === JSON.stringify(Regras.listarLimites(categorias))) {
+        dialogoLimitesEl.close();
+        return;
+    }
+    const antes = fotografarDados();
+    if (!Armazenamento.salvarCategorias(novas)) {
+        mostrarErroDosLimites("Não foi possível salvar. Verifique se o navegador permite armazenamento local.");
+        return;
+    }
+    categorias = novas;
+    dialogoLimitesEl.close();
+    atualizarTela();
+    mostrarAvisoComDesfazer("Limites salvos.", antes);
+}
 
 function trocarVisao(evento) {
     const aba = evento.target.closest("[data-visao]");
@@ -3336,6 +3564,10 @@ function textoNotas(quantidade) {
     return textoQuantidade(quantidade, "nota", "notas");
 }
 
+function textoLimites(quantidade) {
+    return textoQuantidade(quantidade, "limite por categoria", "limites por categoria");
+}
+
 function atualizarPreviaExportar() {
     const exportacao = lerExportacao();
     seletorExportar.mostrarErro(exportacao.erro);
@@ -3370,11 +3602,13 @@ function atualizarPreviaExportar() {
     }
 
     const { entradas, saidas, saldo } = Regras.calcularResumo(lista);
+    const limites = Regras.listarLimites(categorias);
     const linhas = [criarLinhaDeTexto([
         descricao,
         textoQuantidade(lista.length),
         ...(comAgenda ? [textoEventos(eventosDoPeriodo.length)] : []),
-        ...(comNotas ? [textoNotas(notas.length)] : [])
+        ...(comNotas ? [textoNotas(notas.length)] : []),
+        ...(limites.length ? [textoLimites(limites.length)] : [])
     ])];
     if (lista.length > 0) {
         linhas.push(criarLinhaDeTexto([
@@ -3451,7 +3685,7 @@ async function confirmarExportar(evento) {
         ? `cashflow-dados-${hoje()}.json`
         : `cashflow-dados-${Regras.nomeArquivoPeriodo(periodo)}.json`;
     const conteudo = Regras.montarExportacao(lista, new Date(agora).toISOString(), periodo,
-        comAgenda ? eventosDoPeriodo : null, comNotas ? notas : null);
+        comAgenda ? eventosDoPeriodo : null, comNotas ? notas : null, Regras.listarLimites(categorias));
     baixarArquivo(JSON.stringify(conteudo, null, 2), nome, "application/json");
 
     // Só conta como backup a exportação completa: todo o período, com a agenda e as notas
@@ -3551,13 +3785,15 @@ async function abrirImportar() {
         eventos: agendaDoArquivo.eventos,
         eventosIgnorados: agendaDoArquivo.ignorados,
         notas: notasDoArquivo.notas,
-        notasIgnoradas: notasDoArquivo.ignoradas
+        notasIgnoradas: notasDoArquivo.ignoradas,
+        limites: Regras.lerLimitesDoArquivo(conteudo)
     };
 
     const tudo = [...importacao.lista, ...importacao.eventos];
     const partes = [arquivo.name, textoQuantidade(importacao.lista.length)];
     if (importacao.eventos.length) partes.push(textoEventos(importacao.eventos.length));
     if (importacao.notas.length) partes.push(textoNotas(importacao.notas.length));
+    if (importacao.limites.length) partes.push(textoLimites(importacao.limites.length));
     if (tudo.length) partes.push(Regras.descreverPeriodo(Regras.limitesDosMeses(tudo)));
     if (resultado.origem === "agenda") partes.push("da Agenda de Pagamentos: as despesas entram como saídas");
     const invalidos = importacao.ignoradas + importacao.eventosIgnorados + importacao.notasIgnoradas;
@@ -3658,6 +3894,26 @@ function previaDasNotas({ modo, notasEscolhidas }) {
     };
 }
 
+// Limites por categoria: acompanham o arquivo em qualquer período
+function importarLimitesDoArquivo(modo) {
+    return Regras.importarLimites(categorias, importacao.limites,
+        modo === MODO_IMPORTACAO.SUBSTITUIR_TUDO && importacao.limites.length > 0);
+}
+
+function previaDosLimites({ modo }) {
+    const { novos, mantidos, mudou } = importarLimitesDoArquivo(modo);
+    if (!mudou && !mantidos) return { linhas: [], muda: false };
+    return {
+        linhas: [criarLinhaDeTexto(modo === MODO_IMPORTACAO.SUBSTITUIR_TUDO
+            ? [`Limites: ${novos === 1 ? "fica só o" : `ficam só os ${novos}`} do arquivo`]
+            : [
+                `Limites: ${novos} ${novos === 1 ? "novo" : "novos"}`,
+                ...(mantidos ? [`${mantidos} com outro valor (${mantidos === 1 ? "fica o seu" : "ficam os seus"})`] : [])
+            ])],
+        muda: mudou
+    };
+}
+
 function atualizarPreviaImportar() {
     if (!importacao) return;
 
@@ -3693,8 +3949,9 @@ function atualizarPreviaImportar() {
     // Agenda e notas, que acompanham as movimentações
     const agenda = previaDaAgenda(leitura);
     const previaNotas = previaDasNotas(leitura);
-    const linhasExtras = [...agenda.linhas, ...previaNotas.linhas];
-    const extrasMudam = agenda.muda || previaNotas.muda;
+    const previaLimites = previaDosLimites(leitura);
+    const linhasExtras = [...agenda.linhas, ...previaNotas.linhas, ...previaLimites.linhas];
+    const extrasMudam = agenda.muda || previaNotas.muda || previaLimites.muda;
 
     if (escolhidas.length === 0) {
         if (linhasExtras.length === 0) {
@@ -3829,7 +4086,7 @@ async function confirmarImportar(evento) {
 
     const leitura = lerImportacao();
     if (leitura.erro || (leitura.escolhidas.length === 0 && leitura.eventosEscolhidos.length === 0
-        && leitura.notasEscolhidas.length === 0)) return;
+        && leitura.notasEscolhidas.length === 0 && !importarLimitesDoArquivo(leitura.modo).mudou)) return;
     const { periodo, modo, escolhidas, eventosEscolhidos, notasEscolhidas, conflito } = leitura;
 
     // A nota aberta é gravada e fechada antes: a importação trabalha com a lista inteira
@@ -3893,13 +4150,17 @@ async function confirmarImportar(evento) {
         ? Notas.aplicarImportacao(notas, notasEscolhidas, { substituirTudo: modo === MODO_IMPORTACAO.SUBSTITUIR_TUDO, agora })
         : null;
 
+    const resultadoLimites = importarLimitesDoArquivo(modo);
+
     if ((resultado && !Armazenamento.salvarMovimentacoes(resultado.lista))
         || (resultadoAgenda && !Armazenamento.salvarEventos(resultadoAgenda.lista))
-        || (resultadoNotas && !Armazenamento.salvarNotas(resultadoNotas.lista))) {
+        || (resultadoNotas && !Armazenamento.salvarNotas(resultadoNotas.lista))
+        || (resultadoLimites.mudou && !Armazenamento.salvarCategorias(resultadoLimites.categorias))) {
         // Pode ter faltado espaço no meio: volta tudo ao que era, para não importar pela metade
         Armazenamento.salvarMovimentacoes(movimentacoes);
         Armazenamento.salvarEventos(eventos);
         Armazenamento.salvarNotas(notas);
+        Armazenamento.salvarCategorias(categorias);
         importarErroEl.textContent = "Não foi possível salvar os dados importados.";
         importarErroEl.hidden = false;
         return;
@@ -3913,6 +4174,7 @@ async function confirmarImportar(evento) {
     }
     if (resultadoAgenda) eventos = resultadoAgenda.lista;
     if (resultadoNotas) notas = resultadoNotas.lista;
+    categorias = resultadoLimites.categorias;
     dialogoImportarEl.close();
     atualizarTela();
 
@@ -3923,6 +4185,7 @@ async function confirmarImportar(evento) {
         const entraram = resultadoNotas.adicionadas + resultadoNotas.copias;
         mensagens.push(`Notas: ${textoQuantidade(entraram, "importada", "importadas")}.`);
     }
+    if (resultadoLimites.mudou) mensagens.push(`Limites: ${textoQuantidade(resultadoLimites.novos, "importado", "importados")}.`);
     mostrarAvisoComDesfazer(mensagens.join(" "), antes);
 }
 
@@ -4821,6 +5084,7 @@ function atualizarTela() {
     atualizarOpcoesMes();
     atualizarOpcoesCategoria();
     sincronizarCategorias();
+    desenharLimites();
     atualizarSeletoresCategoria();
     atualizarHistorico();
     if (visao === VISAO.RELATORIOS) atualizarRelatorio();
