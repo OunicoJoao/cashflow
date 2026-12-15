@@ -469,7 +469,6 @@ h2 {
 .visao-barra {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 20px;
@@ -516,6 +515,7 @@ h2 {
 
 /* ‹ Novembro de 2026 › */
 .navegador-mes {
+    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -4040,6 +4040,17 @@ button[type="submit"]:active {
         width: 100%;
     }
 
+    /* Com a calculadora ao lado; se não couber, ela desce para a linha de baixo */
+    .visao-barra > .visao-abas {
+        flex: 1 1 0;
+        min-width: min-content;
+        width: auto;
+    }
+
+    .visao-barra {
+        gap: 8px;
+    }
+
     .visao-abas .visao-aba {
         flex: 1;
         min-width: 0;
@@ -4496,5 +4507,175 @@ button[type="submit"]:active {
 @media (max-width: 350px) {
     .topbar-conteudo:has(#btn-instalar:not([hidden])) .logo h1 {
         display: none;
+    }
+}
+
+/* ---------- Calculadora ---------- */
+
+.calculadora {
+    position: relative;
+}
+
+.calculadora-painel {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 8; /* por cima do conteúdo, por baixo da barra do topo */
+    width: 280px;
+    padding: 12px;
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    background-color: var(--superficie);
+    box-shadow: var(--sombra-flutuante);
+    animation: abrirMenu 0.15s ease;
+}
+
+.calculadora-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: -4px 0 6px 4px;
+    font-size: 0.95rem;
+    color: var(--texto-forte);
+}
+
+.calculadora-fechar {
+    font-size: 1.4rem;
+    color: var(--texto-suave);
+}
+
+.calculadora-fechar:hover,
+.calculadora-fechar:focus-visible {
+    background-color: var(--destaque-fundo);
+    color: var(--texto-forte);
+    outline: none;
+}
+
+.calculadora-fechar:focus-visible {
+    box-shadow: 0 0 0 3px var(--foco-anel);
+}
+
+.calculadora-visor {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 92px;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 2px solid var(--borda);
+    border-radius: 10px;
+    background-color: var(--destaque-fundo);
+    text-align: right;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    cursor: text;
+}
+
+.calculadora-visor:focus-visible {
+    border-color: var(--foco-borda);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--foco-anel);
+}
+
+.calculadora-conta {
+    min-height: 1.4em;
+    margin-top: auto;
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+}
+
+.calculadora-valor {
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--texto-forte);
+}
+
+.calculadora-valor.erro {
+    font-size: 0.95rem;
+    color: var(--perigo);
+}
+
+.calculadora-teclas {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.calculadora-tecla {
+    height: 46px;
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    background-color: var(--superficie);
+    color: var(--texto-forte);
+    font-family: inherit;
+    font-size: 1.1rem;
+    font-weight: 500;
+    cursor: pointer;
+    touch-action: manipulation; /* toques rápidos não dão zoom no celular */
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.calculadora-tecla:hover {
+    border-color: var(--borda-hover);
+    background-color: var(--destaque-fundo);
+}
+
+.calculadora-tecla:focus-visible {
+    border-color: var(--foco-borda);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--foco-anel);
+}
+
+.calculadora-tecla.funcao,
+.calculadora-tecla.sinal {
+    background-color: var(--destaque-fundo);
+}
+
+.calculadora-tecla.funcao:hover,
+.calculadora-tecla.sinal:hover {
+    background-color: var(--borda);
+}
+
+.calculadora-tecla.zero {
+    grid-column: span 2;
+}
+
+.calculadora-tecla.igual {
+    border-color: var(--destaque);
+    background-color: var(--destaque);
+    color: var(--texto-sobre-destaque);
+}
+
+.calculadora-tecla.igual:hover {
+    border-color: var(--destaque-forte);
+    background-color: var(--destaque-forte);
+}
+
+@media (max-width: 600px) {
+    .calculadora {
+        margin-left: auto;
+    }
+
+    .calculadora-painel {
+        right: 0;
+        left: auto;
+    }
+}
+
+/* Celular: abas um pouco menores, para a calculadora caber ao lado a partir de 360px de largura */
+@media (max-width: 400px) {
+    .visao-barra {
+        column-gap: 6px;
+    }
+
+    .visao-barra > .visao-abas .visao-aba {
+        padding-inline: 2px;
+        font-size: 0.74rem;
+    }
+
+    .calculadora .btn-topbar {
+        min-width: 38px;
+        padding: 0 7px;
     }
 }

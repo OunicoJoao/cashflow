@@ -34,6 +34,10 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 - Gráficos de entradas, saídas e saldo, gastos por categoria, contas em atraso e maiores saídas
 - Planilha (CSV) e impressão em PDF
 
+### Fazer contas na hora
+- **Calculadora** ao lado das abas, para usar com o mouse, o toque ou o teclado
+- Ela continua aberta enquanto você troca de aba ou preenche uma movimentação
+
 ### Do seu jeito
 - Modo **claro** e **noturno**
 - Botão de olho para **ocultar os valores** em público

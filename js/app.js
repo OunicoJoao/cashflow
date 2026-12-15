@@ -16,6 +16,7 @@
  * Aba Notas: cards das notas e a página de cada uma, que salva sozinha (o editor fica em editor-notas.js).
  * Aba Relatórios: números do período, gráficos de entradas, saídas e saldo por mês,
  * categorias, destaques, tabela mês a mês, planilha CSV e impressão.
+ * Calculadora: painel ao lado das abas (as contas ficam em calculadora.js).
  * Aplicativo instalável (pwa.js): botão "Instalar", aviso de versão nova e lembrete de backup.
  * Na barra do topo: mostrar/ocultar valores, modo claro/noturno e exportar/importar os dados (#21):
  * exportar um mês, vários meses, um ano ou tudo (e, se quiser, remover esse período do CashFlow);
@@ -27,7 +28,7 @@
  * - O acesso aos dados fica em storage.js.
  */
 
-/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Pwa, Armazenamento */
+/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Calculadora, Pwa, Armazenamento */
 
 // ---------- Constantes ----------
 
@@ -232,6 +233,13 @@ const avisoEl = document.getElementById("aviso");
 const painelSaldoEl = document.getElementById("painel-saldo");
 const painelPrincipalEl = document.getElementById("painel-principal");
 
+// Calculadora
+const btnCalculadoraEl = document.getElementById("btn-calculadora");
+const calculadoraPainelEl = document.getElementById("calculadora-painel");
+const calculadoraVisorEl = document.getElementById("calculadora-visor");
+const calculadoraContaEl = document.getElementById("calculadora-conta");
+const calculadoraValorEl = document.getElementById("calculadora-valor");
+
 // Aplicativo: instalar, versão nova e lembrete de backup
 const btnInstalarEl = document.getElementById("btn-instalar");
 const faixaVersaoEl = document.getElementById("faixa-versao");
@@ -410,6 +418,9 @@ let eventos = Agenda.lerEventos(Armazenamento.carregarEventos());
 let visaoAgenda = Agenda.VISAO.MES;
 let dataAgenda = hoje();
 let idEventoEmEdicao = null;
+
+// Conta da calculadora: continua ali ao fechar e abrir o painel
+let calculo = Calculadora.INICIAL;
 
 // Notas salvas e a que está aberta (null = mostrando os cards). A nota nova só é gravada
 // quando ganha algum conteúdo. notaMudou: há algo digitado que ainda não foi gravado.
@@ -604,6 +615,12 @@ document.addEventListener("visibilitychange", () => {
 document.querySelectorAll("dialog [data-fechar]").forEach((botao) => {
     botao.addEventListener("click", () => botao.closest("dialog").close());
 });
+
+// Calculadora
+btnCalculadoraEl.addEventListener("click", () => alternarCalculadora(calculadoraPainelEl.hidden));
+document.getElementById("btn-fechar-calculadora").addEventListener("click", () => alternarCalculadora(false));
+calculadoraPainelEl.addEventListener("click", tratarCliqueNaCalculadora);
+calculadoraPainelEl.addEventListener("keydown", tratarTeclaNaCalculadora);
 
 // Aplicativo
 btnInstalarEl.addEventListener("click", instalarAplicativo);
@@ -4320,6 +4337,47 @@ async function excluirEvento(id) {
 async function excluirEventoAberto() {
     if (idEventoEmEdicao === null) return;
     if (await excluirEvento(idEventoEmEdicao)) dialogoEventoEl.close();
+}
+
+// ---------- Calculadora ----------
+
+function alternarCalculadora(abrir) {
+    calculadoraPainelEl.hidden = !abrir;
+    btnCalculadoraEl.setAttribute("aria-expanded", String(abrir));
+    // Aberta, já dá para digitar a conta no teclado
+    (abrir ? calculadoraVisorEl : btnCalculadoraEl).focus({ preventScroll: true });
+}
+
+function apertarTeclaDaCalculadora(tecla) {
+    calculo = Calculadora.apertar(calculo, tecla);
+    const { conta, valor } = Calculadora.mostrar(calculo);
+    calculadoraContaEl.textContent = conta;
+    calculadoraValorEl.textContent = valor;
+    calculadoraValorEl.classList.toggle("erro", Boolean(calculo.erro));
+    calculadoraVisorEl.scrollTop = calculadoraVisorEl.scrollHeight; // conta longa: mostra o fim
+}
+
+function tratarCliqueNaCalculadora(evento) {
+    const botao = evento.target.closest("[data-tecla]");
+    if (!botao) return;
+    apertarTeclaDaCalculadora(botao.dataset.tecla);
+    // Clique do mouse ou toque: o foco volta para o visor, senão o próximo Enter repetiria este botão
+    if (evento.detail > 0) calculadoraVisorEl.focus({ preventScroll: true });
+}
+
+function tratarTeclaNaCalculadora(evento) {
+    if (evento.key === "Escape") {
+        evento.stopPropagation(); // fecha só a calculadora
+        alternarCalculadora(false);
+        return;
+    }
+    if (evento.ctrlKey || evento.metaKey || evento.altKey) return; // Ctrl+C copia o resultado
+    // Num botão escolhido com o Tab, o Enter aperta aquele botão
+    if (evento.key === "Enter" && evento.target.closest("button")) return;
+    const tecla = Calculadora.lerTeclado(evento.key);
+    if (!tecla) return;
+    evento.preventDefault();
+    apertarTeclaDaCalculadora(tecla);
 }
 
 // ---------- Aplicativo: instalar, versão nova e lembrete de backup ----------

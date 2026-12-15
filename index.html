@@ -29,6 +29,7 @@
     <script src="js/agenda.js" defer></script>
     <script src="js/notas.js" defer></script>
     <script src="js/editor-notas.js" defer></script>
+    <script src="js/calculadora.js" defer></script>
     <script src="js/pwa.js" defer></script>
     <script src="js/app.js" defer></script>
 </head>
@@ -152,6 +153,54 @@
                 <button type="button" class="visao-aba" data-visao="agenda" aria-pressed="false">Agenda</button>
                 <button type="button" class="visao-aba" data-visao="notas" aria-pressed="false">Notas</button>
                 <button type="button" class="visao-aba" data-visao="relatorios" aria-pressed="false">Relatórios</button>
+            </div>
+
+            <!-- Calculadora: abre ao lado das abas e continua aberta enquanto a pessoa usa a página -->
+            <div class="calculadora">
+                <button type="button" id="btn-calculadora" class="btn-topbar" aria-expanded="false"
+                        aria-controls="calculadora-painel" aria-label="Calculadora" title="Calculadora">
+                    <svg class="icone" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8.5 6.5h7"/>
+                        <path d="M8.5 11.5h.01"/><path d="M12 11.5h.01"/><path d="M15.5 11.5h.01"/>
+                        <path d="M8.5 15h.01"/><path d="M12 15h.01"/><path d="M15.5 15h.01"/>
+                        <path d="M8.5 18.5h.01"/><path d="M12 18.5h.01"/><path d="M15.5 18.5h.01"/>
+                    </svg>
+                </button>
+
+                <div id="calculadora-painel" class="calculadora-painel" role="group" aria-label="Calculadora" hidden>
+                    <div class="calculadora-cabecalho">
+                        <strong>Calculadora</strong>
+                        <button type="button" id="btn-fechar-calculadora" class="btn-acao calculadora-fechar"
+                                aria-label="Fechar calculadora" title="Fechar">×</button>
+                    </div>
+
+                    <!-- Recebe o teclado: números, + - * / %, Enter (=), Backspace, C e Esc -->
+                    <div id="calculadora-visor" class="calculadora-visor" tabindex="0" aria-label="Visor: digite a conta">
+                        <p id="calculadora-conta" class="calculadora-conta"></p>
+                        <output id="calculadora-valor" class="calculadora-valor">0</output>
+                    </div>
+                    <div id="calculadora-teclas" class="calculadora-teclas">
+                        <button type="button" class="calculadora-tecla funcao" data-tecla="limpar" aria-label="Limpar">C</button>
+                        <button type="button" class="calculadora-tecla funcao" data-tecla="apagar" aria-label="Apagar o último">⌫</button>
+                        <button type="button" class="calculadora-tecla funcao" data-tecla="%" aria-label="Por cento">%</button>
+                        <button type="button" class="calculadora-tecla sinal" data-tecla="÷" aria-label="Dividir">÷</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="7">7</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="8">8</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="9">9</button>
+                        <button type="button" class="calculadora-tecla sinal" data-tecla="×" aria-label="Vezes">×</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="4">4</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="5">5</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="6">6</button>
+                        <button type="button" class="calculadora-tecla sinal" data-tecla="-" aria-label="Menos">−</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="1">1</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="2">2</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="3">3</button>
+                        <button type="button" class="calculadora-tecla sinal" data-tecla="+" aria-label="Mais">+</button>
+                        <button type="button" class="calculadora-tecla zero" data-tecla="0">0</button>
+                        <button type="button" class="calculadora-tecla" data-tecla="," aria-label="Vírgula">,</button>
+                        <button type="button" class="calculadora-tecla igual" data-tecla="=" aria-label="Igual">=</button>
+                    </div>
+                </div>
             </div>
 
             <!-- Só aparece na visão mensal -->
