@@ -24,17 +24,22 @@ const Arrastar = (function () {
      * container: elemento fixo da página (o conteúdo dele pode ser refeito)
      * item:  seletor do que se arrasta
      * alvo:  seletor de onde se solta
-     * pode(itemEl): false para não arrastar agora (opcional)
+     * pode(itemEl, clicado): false para não arrastar agora (opcional)
      * aoSoltar(itemEl, alvoEl): chamado ao soltar em cima de um alvo
+     *
+     * Para reordenar (a lista se ajeita enquanto a pessoa arrasta):
+     * aoPassar(itemEl, alvoEl): passou por cima de outro item. Com ele, aoSoltar é chamado
+     *                           mesmo fora de um alvo, porque a ordem já está à vista
+     * aoCancelar(): a pessoa desistiu (Esc, ou o aparelho interrompeu)
      */
-    function iniciar(container, { item, alvo, pode = () => true, aoSoltar }) {
+    function iniciar(container, { item, alvo, pode = () => true, aoSoltar, aoPassar = null, aoCancelar = () => {} }) {
         // O que está acontecendo agora: null ou { itemEl, ponteiro, inicio, arrastando, ... }
         let atual = null;
 
         function aoApertar(evento) {
             if (atual || evento.button !== 0 || !evento.isPrimary) return;
             const itemEl = evento.target.closest(item);
-            if (!itemEl || !container.contains(itemEl) || !pode(itemEl)) return;
+            if (!itemEl || !container.contains(itemEl) || !pode(itemEl, evento.target)) return;
 
             atual = {
                 itemEl,
@@ -50,7 +55,7 @@ const Arrastar = (function () {
 
             document.addEventListener("pointermove", aoMover);
             document.addEventListener("pointerup", aoLargar);
-            document.addEventListener("pointercancel", encerrar);
+            document.addEventListener("pointercancel", cancelar);
             document.addEventListener("keydown", aoTeclar, true);
             // Sem "passive", para poder segurar a rolagem enquanto o dedo arrasta
             document.addEventListener("touchmove", segurarRolagem, { passive: false });
@@ -108,8 +113,9 @@ const Arrastar = (function () {
             const novo = alvoEl && container.contains(alvoEl) ? alvoEl : null;
             if (novo === atual.alvoEl) return;
             atual.alvoEl?.classList.remove("arrastar-alvo");
-            novo?.classList.add("arrastar-alvo");
             atual.alvoEl = novo;
+            if (!aoPassar) novo?.classList.add("arrastar-alvo");
+            else if (novo && novo !== atual.itemEl) aoPassar(atual.itemEl, novo);
         }
 
         function rolarNaBorda() {
@@ -129,7 +135,7 @@ const Arrastar = (function () {
             encerrar();
             if (!arrastando) return;
             engolirClique();
-            if (alvoEl) aoSoltar(itemEl, alvoEl);
+            if (alvoEl || aoPassar) aoSoltar(itemEl, alvoEl);
         }
 
         // Soltar o botão do mouse também gera um clique, que abriria o item
@@ -147,7 +153,7 @@ const Arrastar = (function () {
             // Este Esc só cancela o arrastar
             evento.preventDefault();
             evento.stopPropagation();
-            encerrar();
+            cancelar();
             // O botão do mouse ainda está apertado: o clique ao soltar também não vale
             document.addEventListener("pointerup", engolirClique, { once: true });
         }
@@ -158,6 +164,12 @@ const Arrastar = (function () {
 
         function segurarMenu(evento) {
             if (atual?.dedo) evento.preventDefault();
+        }
+
+        function cancelar() {
+            const arrastava = atual?.arrastando;
+            encerrar();
+            if (arrastava) aoCancelar();
         }
 
         function encerrar() {
@@ -171,7 +183,7 @@ const Arrastar = (function () {
             atual = null;
             document.removeEventListener("pointermove", aoMover);
             document.removeEventListener("pointerup", aoLargar);
-            document.removeEventListener("pointercancel", encerrar);
+            document.removeEventListener("pointercancel", cancelar);
             document.removeEventListener("keydown", aoTeclar, true);
             document.removeEventListener("touchmove", segurarRolagem);
             document.removeEventListener("contextmenu", segurarMenu);

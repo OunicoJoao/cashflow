@@ -6,7 +6,8 @@
  * tests/notas.test.js. O editor (editor-notas.js) chama estas funções e desenha o resultado.
  *
  * Modelo de dados de uma nota:
- *   { id, titulo, descricao, blocos, criadaEm, atualizadaEm }   (datas em ISO 8601)
+ *   { id, titulo, descricao, blocos, criadaEm, atualizadaEm, ordem? }   (datas em ISO 8601)
+ *   ordem: posição na "Minha ordem" (0 é a primeira); só existe depois que a pessoa ordena.
  *   titulo e descricao são opcionais ("" quando não informados).
  *   blocos: [{ tipo, texto, marcado? }], de cima para baixo; "marcado" só existe nas tarefas.
  *   O texto é sempre texto puro (nunca HTML).
@@ -123,13 +124,15 @@ const Notas = (function () {
             if (!item || !Number.isFinite(id) || id <= 0 || ids.has(id)) return;
             ids.add(id);
             const criadaEm = dataValida(item.criadaEm) ? item.criadaEm : new Date(0).toISOString();
+            const ordem = Number.isInteger(item.ordem) && item.ordem >= 0 ? { ordem: item.ordem } : {};
             notas.push({
                 id,
                 titulo: texto(item.titulo).slice(0, LIMITES.TITULO_MAX),
                 descricao: texto(item.descricao).slice(0, LIMITES.DESCRICAO_MAX),
                 blocos: lerBlocos(item.blocos),
                 criadaEm,
-                atualizadaEm: dataValida(item.atualizadaEm) ? item.atualizadaEm : criadaEm
+                atualizadaEm: dataValida(item.atualizadaEm) ? item.atualizadaEm : criadaEm,
+                ...ordem
             });
         });
         return notas;
@@ -166,6 +169,22 @@ const Notas = (function () {
     // A última editada primeiro
     function ordenarNotas(lista) {
         return [...lista].sort((a, b) => Date.parse(b.atualizadaEm) - Date.parse(a.atualizadaEm) || b.id - a.id);
+    }
+
+    function temOrdemPropria(lista) {
+        return lista.some((nota) => Number.isInteger(nota.ordem));
+    }
+
+    // "Minha ordem": como a pessoa arrumou. As que ainda não têm lugar (novas) vêm primeiro,
+    // da mais nova para a mais antiga. Editar uma nota não muda o lugar dela.
+    function ordenarPorMinhaOrdem(lista) {
+        const lugar = (nota) => nota.ordem ?? -1;
+        return [...lista].sort((a, b) => lugar(a) - lugar(b) || b.id - a.id);
+    }
+
+    // ids: todas as notas, na ordem escolhida. Devolve uma nova lista.
+    function definirOrdem(lista, ids) {
+        return lista.map((nota) => ({ ...nota, ordem: ids.indexOf(nota.id) }));
     }
 
     function tituloDaNota(nota) {
@@ -394,9 +413,15 @@ const Notas = (function () {
             return { lista: importadas, adicionadas: importadas.length, copias: 0, iguais: 0, removidas: atuais.length };
         }
         const { novas, iguais, diferentes } = compararImportacao(atuais, importadas);
-        let lista = [...atuais, ...novas];
+        // Juntando com as atuais, o lugar que a nota tinha no arquivo não vale aqui: entra como nova
+        const semLugar = (nota) => {
+            const copia = { ...nota };
+            if (atuais.length > 0) delete copia.ordem;
+            return copia;
+        };
+        let lista = [...atuais, ...novas.map(semLugar)];
         diferentes.forEach((nota) => {
-            lista = [...lista, { ...nota, id: novoId(lista, agora) }];
+            lista = [...lista, { ...semLugar(nota), id: novoId(lista, agora) }];
         });
         return { lista, adicionadas: novas.length, copias: diferentes.length, iguais: iguais.length, removidas: 0 };
     }
@@ -415,6 +440,9 @@ const Notas = (function () {
         guardarNota,
         excluirNota,
         ordenarNotas,
+        temOrdemPropria,
+        ordenarPorMinhaOrdem,
+        definirOrdem,
         tituloDaNota,
         resumoDaNota,
         contarTarefas,

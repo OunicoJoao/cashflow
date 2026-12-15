@@ -40,6 +40,7 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 
 ### Anotar o que quiser
 - **Notas** em páginas livres, que salvam sozinhas enquanto você escreve
+- Veja as notas pelas **mais recentes** ou na **sua ordem**: é só arrastar os cards (no celular, segure e mova)
 - Digite `/` para inserir títulos, listas, checklists, citações e divisores
 
 ### Entender para onde vai o dinheiro

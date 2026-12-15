@@ -457,6 +457,14 @@
             <div id="notas-lista-painel">
                 <div class="notas-cabecalho">
                     <h2>Notas</h2>
+                    <!-- Só aparece com duas notas ou mais. Arrastar um card passa para "Minha ordem" -->
+                    <label id="ordem-notas-grupo" class="ordem-notas" hidden>
+                        <span>Ordenar</span>
+                        <select id="ordem-notas">
+                            <option value="recentes">Mais recentes</option>
+                            <option value="minha">Minha ordem</option>
+                        </select>
+                    </label>
                     <button type="button" id="btn-nova-nota" class="btn-novo-evento">
                         <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
                         Nova nota

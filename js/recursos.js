@@ -9,7 +9,8 @@
  * Na página, o que tem data-recurso="agenda" some quando o <html> tem a classe "sem-agenda".
  *
  * Configurações guardadas:
- *   { desligados: ["agenda", ...], abaInicial: "geral", ocultarAoAbrir: false }
+ *   { desligados: ["agenda", ...], abaInicial: "geral", ocultarAoAbrir: false, ordemNotas: "" }
+ *   ordemNotas: "recentes", "minha" ou "" (ainda não escolheu)
  *   Guardar os desligados (e não os ligados) faz um recurso novo já aparecer para todos.
  */
 
@@ -67,7 +68,8 @@ const Recursos = (function () {
         return {
             desligados: arrumar(Array.isArray(dados?.desligados) ? dados.desligados : []),
             abaInicial: ABAS.some((aba) => aba.id === dados?.abaInicial) ? dados.abaInicial : "geral",
-            ocultarAoAbrir: dados?.ocultarAoAbrir === true
+            ocultarAoAbrir: dados?.ocultarAoAbrir === true,
+            ordemNotas: ["recentes", "minha"].includes(dados?.ordemNotas) ? dados.ordemNotas : ""
         };
     }
 

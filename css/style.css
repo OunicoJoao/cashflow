@@ -5433,3 +5433,51 @@ body.arrastando {
     -webkit-user-select: none;
     -webkit-touch-callout: none;
 }
+
+/* ---------- Notas: ordem ---------- */
+.notas-cabecalho {
+    flex-wrap: wrap;
+}
+
+.ordem-notas {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 0 auto;
+    font-size: 0.88rem;
+    font-weight: 400;
+    color: var(--texto-suave);
+}
+
+.ordem-notas[hidden] {
+    display: none;
+}
+
+.ordem-notas select {
+    width: auto;
+    padding: 8px 10px;
+    font-size: 0.88rem;
+}
+
+@media (max-width: 480px) {
+    /* O seletor vai para a linha de baixo, inteiro */
+    .ordem-notas {
+        order: 1;
+        width: 100%;
+    }
+
+    .ordem-notas select {
+        flex: 1;
+    }
+}
+
+/* Segurar o dedo num card arrasta, em vez de selecionar o texto */
+.nota-card {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.nota-card.arrastar-copia {
+    list-style: none;
+}

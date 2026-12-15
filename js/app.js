@@ -303,6 +303,8 @@ const btnBackupDepoisEl = document.getElementById("btn-backup-depois");
 const notasEl = document.getElementById("notas");
 const notasListaPainelEl = document.getElementById("notas-lista-painel");
 const notasListaEl = document.getElementById("notas-lista");
+const ordemNotasGrupoEl = document.getElementById("ordem-notas-grupo");
+const ordemNotasEl = document.getElementById("ordem-notas");
 const notasVazioEl = document.getElementById("notas-vazio");
 const btnNovaNotaEl = document.getElementById("btn-nova-nota");
 const notaPaginaEl = document.getElementById("nota-pagina");
@@ -496,6 +498,9 @@ let importacao = null;
 // e o id do evento aberto no card (null = novo evento)
 let eventos = Agenda.lerEventos(Armazenamento.carregarEventos());
 let visaoAgenda = Agenda.VISAO.MES;
+
+// Cards das notas na ordem mostrada enquanto um deles é arrastado, ou null
+let cardsEmOrdem = null;
 
 // Ids dos eventos marcados para excluir, ou null fora do modo de seleção.
 // A seleção continua ao trocar de mês, semana ou dia.
@@ -751,6 +756,16 @@ btnVoltarNotasEl.addEventListener("click", () => {
 });
 btnExcluirNotaAbertaEl.addEventListener("click", () => excluirNota(notaAberta.id));
 notasListaEl.addEventListener("click", tratarCliqueNasNotas);
+ordemNotasEl.addEventListener("change", () => escolherOrdemDasNotas(ordemNotasEl.value));
+// Arrastar um card para outro lugar
+Arrastar.iniciar(notasListaEl, {
+    item: ".nota-card",
+    alvo: ".nota-card",
+    pode: (card, clicado) => notas.length > 1 && !clicado.closest(".btn-excluir"),
+    aoPassar: abrirEspacoParaNota,
+    aoSoltar: soltarNota,
+    aoCancelar: atualizarNotas
+});
 prepararCampoDaNota(notaTituloEl, "titulo", Notas.LIMITES.TITULO_MAX, null, () => focarFimDoCampo(notaDescricaoEl));
 prepararCampoDaNota(notaDescricaoEl, "descricao", Notas.LIMITES.DESCRICAO_MAX,
     () => focarFimDoCampo(notaTituloEl), () => editorNotas.focarInicio());
@@ -5533,7 +5548,74 @@ function atualizarNotas() {
     if (notaAberta) return;
 
     notasVazioEl.hidden = notas.length > 0;
-    notasListaEl.replaceChildren(...Notas.ordenarNotas(notas).map(criarCardDaNota));
+    ordemNotasGrupoEl.hidden = notas.length < 2;
+    ordemNotasEl.value = ordemDasNotas();
+    cardsEmOrdem = null;
+    notasListaEl.replaceChildren(...notasNaOrdem().map(criarCardDaNota));
+}
+
+// ---------- Notas: ordem ----------
+
+// Quem nunca escolheu vê as mais recentes; se as notas já têm uma ordem (veio de um backup), vê a ordem
+function ordemDasNotas() {
+    return configuracoes.ordemNotas || (Notas.temOrdemPropria(notas) ? "minha" : "recentes");
+}
+
+function notasNaOrdem() {
+    return ordemDasNotas() === "minha" ? Notas.ordenarPorMinhaOrdem(notas) : Notas.ordenarNotas(notas);
+}
+
+function guardarEscolhaDaOrdem(ordemNotas) {
+    configuracoes = { ...configuracoes, ordemNotas };
+    Armazenamento.salvarConfiguracoes(configuracoes);
+}
+
+function escolherOrdemDasNotas(ordem) {
+    // Primeira vez em "Minha ordem": começa do jeito que está na tela
+    if (ordem === "minha" && !Notas.temOrdemPropria(notas)) {
+        const arrumadas = Notas.definirOrdem(notas, notasNaOrdem().map((nota) => nota.id));
+        if (Armazenamento.salvarNotas(arrumadas)) notas = arrumadas;
+    }
+    guardarEscolhaDaOrdem(ordem);
+    atualizarNotas();
+}
+
+// Enquanto arrasta, os outros cards abrem espaço. Muda só a posição na tela (CSS "order"):
+// mexer nos elementos durante o toque faria alguns celulares soltarem o card.
+function abrirEspacoParaNota(card, alvo) {
+    cardsEmOrdem ??= [...notasListaEl.children].filter((item) => !item.classList.contains("arrastar-copia"));
+    const destino = cardsEmOrdem.indexOf(alvo);
+    cardsEmOrdem.splice(cardsEmOrdem.indexOf(card), 1);
+    cardsEmOrdem.splice(destino, 0, card);
+    cardsEmOrdem.forEach((item, indice) => {
+        item.style.order = indice;
+    });
+}
+
+function soltarNota(card) {
+    const id = Number(card.querySelector("[data-id]").dataset.id);
+    const idsAntes = notasNaOrdem().map((nota) => nota.id);
+    const ids = cardsEmOrdem?.map((item) => Number(item.querySelector("[data-id]").dataset.id)) || idsAntes;
+    if (ids.join() === idsAntes.join()) {
+        atualizarNotas();
+        return;
+    }
+
+    // Desfazer volta à ordem que estava: a própria, se já havia uma, ou a que estava na tela
+    const antes = fotografarDados();
+    if (!Notas.temOrdemPropria(notas)) antes.notas = Notas.definirOrdem(notas, idsAntes);
+    const novaLista = Notas.definirOrdem(notas, ids);
+    if (!Armazenamento.salvarNotas(novaLista)) {
+        atualizarNotas();
+        mostrarAviso("Não foi possível salvar. Verifique se o navegador permite armazenamento local.", "erro");
+        return;
+    }
+    const trocouDeModo = ordemDasNotas() !== "minha";
+    notas = novaLista;
+    guardarEscolhaDaOrdem("minha");
+    atualizarNotas();
+    notasListaEl.querySelector(`.nota-card-abrir[data-id="${id}"]`)?.focus({ preventScroll: true });
+    mostrarAvisoComDesfazer(trocouDeModo ? "Nota movida. As notas agora seguem a sua ordem." : "Nota movida.", antes);
 }
 
 // "Editada hoje", "Editada em 09/12/2026"
