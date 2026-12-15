@@ -19,6 +19,11 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 - Defina um **limite por mês** para cada categoria e veja na aba Mensal quanto já usou e quanto resta
 - A barra muda de cor quando o gasto chega a 80% do limite e quando passa dele. As contas em aberto também contam
 
+### Trazer o extrato do banco
+- Importe o arquivo **OFX ou CSV** que o banco oferece, sem digitar tudo de novo
+- Você confere a lista antes, escolhe as categorias e desmarca o que não quer. O que já foi importado não entra duas vezes
+- O arquivo é lido no seu aparelho e não é enviado para lugar nenhum
+
 ### Não esquecer das contas
 - Cada saída tem um vencimento e pode estar **paga** ou **em aberto**
 - As cores mostram a situação: **verde** para paga, **âmbar** para a que vence hoje e **vermelho** para a atrasada

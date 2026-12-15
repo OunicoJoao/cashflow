@@ -119,7 +119,7 @@ const Armazenamento = (function () {
     }
 
     // Grava as categorias cadastradas; retorna true se deu certo.
-    // O "Limpar tudo" não apaga as categorias.
+    // O "Limpar tudo" grava uma lista vazia.
     function salvarCategorias(lista) {
         try {
             localStorage.setItem(CHAVE_CATEGORIAS, JSON.stringify(lista));

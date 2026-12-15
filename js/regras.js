@@ -21,7 +21,7 @@
  *
  * Modelo de dados de uma movimentação:
  *   { id, tipo ("entrada" | "saida"), valor, data ("AAAA-MM-DD"), descricao,
- *     categoria, subcategoria, dataModificacao?, ajuste?, recorrencia? }
+ *     categoria, subcategoria, dataModificacao?, ajuste?, recorrencia?, idBanco? }
  *   categoria e subcategoria são texto livre e opcionais ("" quando não informadas).
  *   Só existe subcategoria se houver categoria.
  *   ajuste = { inicio, fim, quantidade }: só existe na movimentação "Ajuste de saldo",
@@ -29,6 +29,9 @@
  *   para o saldo não mudar).
  *   recorrencia = { grupo, parcela, total, parcelada? }: só existe nas movimentações criadas com
  *   "Repetir todo mês" (grupo = id da primeira; parcela 1, 2, 3...; total da série).
+ *
+ *   idBanco: identificador do lançamento no extrato do banco (só nas importadas do extrato);
+ *   evita importar o mesmo lançamento duas vezes.
  *
  * Contas a pagar (pagamento e vencimento): toda SAÍDA tem também
  *   pago (true | false) e dataPagamento ("AAAA-MM-DD" quando paga; "" em aberto).
@@ -1370,6 +1373,7 @@ const Regras = (function () {
             }
             const recorrencia = lerRecorrencia(item.recorrencia);
             if (recorrencia) movimentacao.recorrencia = recorrencia;
+            if (typeof item.idBanco === "string" && item.idBanco) movimentacao.idBanco = item.idBanco.slice(0, 100);
             lista.push(movimentacao);
         });
 

@@ -16,6 +16,7 @@
  * Aba Notas: cards das notas e a página de cada uma, que salva sozinha (o editor fica em editor-notas.js).
  * Aba Relatórios: números do período, gráficos de entradas, saídas e saldo por mês,
  * categorias, destaques, tabela mês a mês, planilha CSV e impressão.
+ * Importar extrato do banco: conferir e escolher o que entra (a leitura do arquivo fica em extrato.js).
  * Calculadora: painel ao lado das abas (as contas ficam em calculadora.js).
  * Aplicativo instalável (pwa.js): botão "Instalar", aviso de versão nova e lembrete de backup.
  * Na barra do topo: mostrar/ocultar valores, modo claro/noturno e exportar/importar os dados (#21):
@@ -28,7 +29,7 @@
  * - O acesso aos dados fica em storage.js.
  */
 
-/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Calculadora, Pwa, Armazenamento */
+/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Calculadora, Extrato, Pwa, Armazenamento */
 
 // ---------- Constantes ----------
 
@@ -243,6 +244,17 @@ const menuDadosEl = document.getElementById("menu-dados");
 const btnExportarEl = document.getElementById("btn-exportar");
 const btnImportarEl = document.getElementById("btn-importar");
 const arquivoImportarEl = document.getElementById("arquivo-importar");
+const btnImportarExtratoEl = document.getElementById("btn-importar-extrato");
+const arquivoExtratoEl = document.getElementById("arquivo-extrato");
+const dialogoExtratoEl = document.getElementById("dialogo-extrato");
+const formExtratoEl = document.getElementById("form-extrato");
+const extratoResumoEl = document.getElementById("extrato-resumo");
+const extratoTodasGrupoEl = document.getElementById("extrato-todas-grupo");
+const extratoTodasEl = document.getElementById("extrato-todas");
+const extratoContagemEl = document.getElementById("extrato-contagem");
+const extratoListaEl = document.getElementById("extrato-lista");
+const extratoErroEl = document.getElementById("extrato-erro");
+const btnConfirmarExtratoEl = document.getElementById("btn-confirmar-extrato");
 const avisoEl = document.getElementById("aviso");
 const avisoTextoEl = document.getElementById("aviso-texto");
 const btnDesfazerEl = document.getElementById("btn-desfazer");
@@ -441,6 +453,10 @@ let temaAtual = Armazenamento.carregarTema();
 // Guarda o timer do aviso para poder reiniciá-lo
 let timerAviso = null;
 
+// Extrato do banco que está sendo conferido: itens que podem entrar e as opções de categoria
+let itensDoExtrato = [];
+let categoriasDoExtrato = [];
+
 // O que o botão "Desfazer" do aviso volta: { antes, depois } (ver fotografarDados) ou null
 let desfazivel = null;
 
@@ -592,6 +608,16 @@ btnDadosEl.addEventListener("click", alternarMenuDados);
 btnExportarEl.addEventListener("click", abrirExportar);
 btnImportarEl.addEventListener("click", () => arquivoImportarEl.click());
 arquivoImportarEl.addEventListener("change", abrirImportar);
+btnImportarExtratoEl.addEventListener("click", () => arquivoExtratoEl.click());
+arquivoExtratoEl.addEventListener("change", abrirExtrato);
+formExtratoEl.addEventListener("submit", confirmarExtrato);
+extratoListaEl.addEventListener("change", tratarMudancaNoExtrato);
+extratoTodasEl.addEventListener("change", () => {
+    extratoListaEl.querySelectorAll(".extrato-marcar").forEach((caixa) => {
+        caixa.checked = extratoTodasEl.checked;
+    });
+    atualizarContagemDoExtrato();
+});
 document.addEventListener("click", fecharMenuAoClicarFora);
 document.addEventListener("keydown", fecharMenuComEsc);
 document.addEventListener("keydown", cancelarSelecaoComEsc);
@@ -692,10 +718,9 @@ dialogoLimitesEl.addEventListener("cancel", (evento) => {
     btnAdicionarLimiteEl.focus();
 });
 
-// Aviso com "Desfazer": o tempo para enquanto o mouse ou o foco do teclado está nele
+// O tempo do aviso não para com o mouse em cima: ele pode aparecer bem debaixo do mouse
+// parado (onde estava o botão de confirmar) e nunca mais sumir
 btnDesfazerEl.addEventListener("click", desfazer);
-["mouseenter", "focusin"].forEach((nome) => avisoEl.addEventListener(nome, () => clearTimeout(timerAviso)));
-["mouseleave", "focusout"].forEach((nome) => avisoEl.addEventListener(nome, contarTempoDoAviso));
 
 // Calculadora
 btnCalculadoraEl.addEventListener("click", () => alternarCalculadora(calculadoraPainelEl.hidden));
@@ -1652,22 +1677,26 @@ async function excluirCategoria(id) {
 // ---------- Limpar tudo ----------
 
 async function limparTudo() {
-    if (movimentacoes.length === 0) return;
-
     const quantidade = movimentacoes.length;
+    if (quantidade === 0 && categorias.length === 0) return;
+
     const { entradas, saidas } = Regras.calcularResumo(movimentacoes);
+    const textoCategorias = textoQuantidade(categorias.length, "categoria", "categorias");
+    const comLimites = Regras.listarLimites(categorias).length > 0;
     const resposta = await confirmar({
         tipo: TIPO_CONFIRMACAO.PERIGO,
-        titulo: quantidade === 1 ? "Apagar a movimentação registrada?" : `Apagar todas as ${quantidade} movimentações?`,
-        texto: "O histórico fica vazio e o saldo volta a zero. Suas categorias e preferências continuam.",
+        titulo: quantidade > 0 ? "Apagar todas as movimentações e categorias?" : "Apagar todas as categorias?",
+        texto: `${quantidade > 0 ? "O histórico fica vazio e o saldo volta a zero. " : ""}`
+            + `${comLimites ? "Os limites de gastos também saem. " : ""}A agenda, as notas e as preferências continuam.`,
         resumo: [
-            [textoQuantidade(quantidade)],
-            [`Entradas: ${exibirValor(entradas)}`, `Saídas: ${exibirValor(saidas)}`]
+            [...(quantidade > 0 ? [textoQuantidade(quantidade)] : []), ...(categorias.length > 0 ? [textoCategorias] : [])],
+            ...(quantidade > 0 ? [[`Entradas: ${exibirValor(entradas)}`, `Saídas: ${exibirValor(saidas)}`]] : [])
         ],
         alerta: ALERTA_EXCLUSAO,
-        dica: "Quer guardar uma cópia antes? Use \"Exportar antes\" para baixar um arquivo .json com tudo.",
+        // Sem movimentações não há o que exportar
+        dica: quantidade > 0 ? "Quer guardar uma cópia antes? Use \"Exportar antes\" para baixar um arquivo .json com tudo." : "",
         botao: "Apagar tudo",
-        alternativa: "Exportar antes"
+        alternativa: quantidade > 0 ? "Exportar antes" : ""
     });
     if (resposta === "alternativa") {
         abrirExportar();
@@ -1676,18 +1705,24 @@ async function limparTudo() {
     if (!resposta) return;
 
     const antes = fotografarDados();
-    if (!Armazenamento.removerTodasMovimentacoes()) {
+    if (!Armazenamento.salvarCategorias([]) || !Armazenamento.removerTodasMovimentacoes()) {
+        Armazenamento.salvarCategorias(categorias);
         mostrarErro("Não foi possível apagar. Verifique se o navegador permite armazenamento local.");
         return;
     }
 
     movimentacoes = [];
+    categorias = [];
     if (idEmEdicao !== null) {
         sairModoEdicao();
     }
+    // A categoria escolhida no formulário não existe mais
+    categoriaEl.value = "";
+    subcategoriaEl.value = "";
+    selecionadas.clear();
     resetarFiltros();
     atualizarTela();
-    mostrarAvisoComDesfazer(quantidade === 1 ? "1 movimentação apagada." : `${quantidade} movimentações apagadas.`, antes);
+    mostrarAvisoComDesfazer(quantidade > 0 ? "Movimentações e categorias apagadas." : "Categorias apagadas.", antes);
 }
 
 // ---------- #18 Consultar saldo ----------
@@ -2107,7 +2142,7 @@ function atualizarHistorico() {
     filtrosEl.hidden = !temMovimentacoes;
     buscaGrupoEl.hidden = !temMovimentacoes;
     btnLimparBuscaEl.hidden = !buscaEl.value;
-    btnLimparTudoEl.hidden = !temMovimentacoes;
+    btnLimparTudoEl.hidden = !temMovimentacoes && categorias.length === 0;
 
     const filtros = lerFiltros();
     // Só as futuras ou só as contas em aberto: a mais próxima (ou mais atrasada) primeiro.
@@ -4231,6 +4266,184 @@ async function confirmarImportar(evento) {
     }
     if (resultadoLimites.mudou) mensagens.push(`Limites: ${textoQuantidade(resultadoLimites.novos, "importado", "importados")}.`);
     mostrarAvisoComDesfazer(mensagens.join(" "), antes);
+}
+
+// ---------- Importar extrato do banco ----------
+
+async function abrirExtrato() {
+    fecharMenuDados();
+    const arquivo = arquivoExtratoEl.files[0];
+    arquivoExtratoEl.value = ""; // permite escolher o mesmo arquivo de novo depois
+    if (!arquivo) return;
+
+    let lido;
+    try {
+        lido = Extrato.lerExtrato(Extrato.decodificar(await arquivo.arrayBuffer()));
+    } catch (erro) {
+        console.error("CashFlow: não foi possível ler o extrato.", erro);
+        lido = { erro: "Não foi possível ler esse arquivo." };
+    }
+    if (lido.erro) {
+        mostrarAviso(lido.erro, "erro");
+        return;
+    }
+
+    const { SITUACAO } = Extrato;
+    const comparados = Extrato.compararComApp(lido.itens, movimentacoes, lido.fatura);
+    // O que já veio de outro extrato nem aparece na lista
+    itensDoExtrato = comparados.filter((item) => item.situacao !== SITUACAO.IMPORTADA)
+        .sort((a, b) => b.data.localeCompare(a.data));
+    const jaImportadas = comparados.length - itensDoExtrato.length;
+
+    categoriasDoExtrato = [{ categoria: "", subcategoria: "" }, ...categorias.flatMap((item) => [
+        { categoria: item.nome, subcategoria: "" },
+        ...item.subcategorias.map((sub) => ({ categoria: item.nome, subcategoria: sub.nome }))
+    ])];
+
+    const datas = comparados.map((item) => item.data).sort();
+    extratoResumoEl.replaceChildren(criarLinhaDeTexto([
+        arquivo.name,
+        textoQuantidade(comparados.length),
+        `${Regras.formatarData(datas[0])} a ${Regras.formatarData(datas[datas.length - 1])}`,
+        ...(jaImportadas ? [`${jaImportadas} já ${jaImportadas === 1 ? "importada" : "importadas"} antes`] : []),
+        ...(lido.ignoradas ? [textoQuantidade(lido.ignoradas, "linha não reconhecida", "linhas não reconhecidas")] : [])
+    ]));
+    extratoListaEl.replaceChildren(...itensDoExtrato.map(criarLinhaDoExtrato));
+    extratoTodasGrupoEl.hidden = itensDoExtrato.length === 0;
+    extratoListaEl.hidden = itensDoExtrato.length === 0;
+    extratoErroEl.textContent = "Nada novo: todas as movimentações desse extrato já estão no CashFlow.";
+    extratoErroEl.hidden = itensDoExtrato.length > 0;
+    atualizarContagemDoExtrato();
+    dialogoExtratoEl.showModal();
+    extratoListaEl.scrollTop = 0;
+}
+
+function criarLinhaDoExtrato(item, indice) {
+    const nova = item.situacao === Extrato.SITUACAO.NOVA;
+    const li = document.createElement("li");
+    li.className = "extrato-item";
+    li.dataset.indice = indice;
+
+    const caixa = document.createElement("input");
+    caixa.type = "checkbox";
+    caixa.className = "extrato-marcar";
+    caixa.checked = nova;
+    caixa.setAttribute("aria-label", `Importar ${item.descricao}, ${Regras.formatarData(item.data)}`);
+
+    const descricao = document.createElement("input");
+    descricao.type = "text";
+    descricao.className = "extrato-descricao";
+    descricao.maxLength = LIMITES.DESCRICAO_MAX;
+    descricao.autocomplete = "off";
+    descricao.value = item.descricao;
+    descricao.title = item.original;
+    descricao.setAttribute("aria-label", "Descrição");
+
+    const valor = document.createElement("strong");
+    valor.className = `extrato-valor ${item.tipo}`;
+    valor.textContent = valorComSinal(item);
+
+    const data = document.createElement("small");
+    data.className = "extrato-data";
+    data.textContent = Regras.formatarData(item.data);
+
+    const categoria = document.createElement("select");
+    categoria.className = "extrato-categoria";
+    categoria.setAttribute("aria-label", `Categoria de ${item.descricao}`);
+    categoria.append(...categoriasDoExtrato.map((opcao, posicao) => (
+        new Option(opcao.categoria ? Regras.rotuloCategoria(opcao) : "Sem categoria", posicao)
+    )));
+    const sugerida = Extrato.sugerirCategoria(item, movimentacoes);
+    categoria.value = Math.max(0, categoriasDoExtrato.findIndex((opcao) => (
+        Regras.mesmoNome(opcao.categoria, sugerida.categoria) && Regras.mesmoNome(opcao.subcategoria, sugerida.subcategoria)
+    )));
+
+    li.append(caixa, descricao, valor, data, categoria);
+    if (!nova) {
+        const nota = document.createElement("small");
+        nota.className = "extrato-nota";
+        nota.textContent = item.parecida
+            ? `Parece repetida: você já tem "${item.parecida.descricao}" ${item.parecida.pago === false
+                ? `em aberto, com vencimento em ${Regras.formatarData(item.parecida.data)}`
+                : `em ${Regras.formatarData(item.parecida.data)}`}.`
+            : "Parece dinheiro que só mudou de lugar, e não um gasto ou ganho.";
+        li.append(nota);
+    }
+    return li;
+}
+
+function tratarMudancaNoExtrato(evento) {
+    const li = evento.target.closest(".extrato-item");
+    if (evento.target.matches(".extrato-categoria")) {
+        // A escolha vale também para as outras com a mesma descrição que ainda não foram mexidas
+        li.dataset.mexida = "sim";
+        const nome = li.querySelector(".extrato-descricao").value;
+        const { tipo } = itensDoExtrato[li.dataset.indice];
+        extratoListaEl.querySelectorAll(".extrato-item:not([data-mexida])").forEach((outra) => {
+            if (itensDoExtrato[outra.dataset.indice].tipo === tipo
+                && Regras.mesmoNome(outra.querySelector(".extrato-descricao").value, nome)) {
+                outra.querySelector(".extrato-categoria").value = evento.target.value;
+            }
+        });
+    }
+    atualizarContagemDoExtrato();
+}
+
+function linhasMarcadasDoExtrato() {
+    return [...extratoListaEl.querySelectorAll(".extrato-item")].filter((li) => li.querySelector(".extrato-marcar").checked);
+}
+
+function atualizarContagemDoExtrato() {
+    const marcadas = linhasMarcadasDoExtrato();
+    const { entradas, saidas } = Regras.calcularResumo(marcadas.map((li) => itensDoExtrato[li.dataset.indice]));
+    extratoContagemEl.replaceChildren(criarLinhaDeTexto([
+        `${marcadas.length} de ${itensDoExtrato.length} marcadas`,
+        `Entradas: ${exibirValor(entradas)}`,
+        `Saídas: ${exibirValor(saidas)}`
+    ]));
+    extratoTodasEl.checked = marcadas.length > 0 && marcadas.length === itensDoExtrato.length;
+    extratoTodasEl.indeterminate = marcadas.length > 0 && !extratoTodasEl.checked;
+    btnConfirmarExtratoEl.disabled = marcadas.length === 0;
+    btnConfirmarExtratoEl.textContent = marcadas.length ? `Importar ${marcadas.length}` : "Importar";
+}
+
+function confirmarExtrato(evento) {
+    evento.preventDefault();
+    const primeiroId = novoId();
+    const novas = [];
+    for (const li of linhasMarcadasDoExtrato()) {
+        const item = itensDoExtrato[li.dataset.indice];
+        const campo = li.querySelector(".extrato-descricao");
+        const dados = {
+            tipo: item.tipo,
+            valor: item.valor,
+            data: item.data,
+            descricao: campo.value,
+            ...categoriasDoExtrato[li.querySelector(".extrato-categoria").value]
+        };
+        const erro = Regras.validarMovimentacao(dados);
+        if (erro) {
+            extratoErroEl.textContent = `${Regras.formatarData(item.data)}, ${exibirValor(item.valor)}: ${erro}`;
+            extratoErroEl.hidden = false;
+            campo.focus();
+            return;
+        }
+        // Está no extrato: já foi paga (a não ser um lançamento com data futura)
+        const [nova] = Regras.criarMovimentacoes(dados, primeiroId + novas.length, 1, { paga: item.data <= hoje(), hoje: hoje() });
+        novas.push(item.idBanco ? { ...nova, idBanco: item.idBanco } : nova);
+    }
+    if (novas.length === 0) return;
+
+    const antes = fotografarDados();
+    if (!salvar(Regras.adicionarMovimentacoes(movimentacoes, novas))) {
+        extratoErroEl.textContent = "Não foi possível salvar. O navegador pode estar sem espaço.";
+        extratoErroEl.hidden = false;
+        return;
+    }
+    dialogoExtratoEl.close();
+    resetarFiltros();
+    atualizarTela();
+    mostrarAvisoComDesfazer(`${textoQuantidade(novas.length)} ${novas.length === 1 ? "importada" : "importadas"} do extrato.`, antes);
 }
 
 function mensagemImportacao(modo, resultado, comparacao) {

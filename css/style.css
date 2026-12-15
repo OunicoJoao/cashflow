@@ -5021,3 +5021,111 @@ button[type="submit"]:active {
 .evento-serie {
     margin: 0;
 }
+
+/* ---------- Importar extrato do banco ---------- */
+.dialogo-extrato {
+    width: min(760px, calc(100% - 24px));
+}
+
+.extrato-todas {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 0 12px;
+    font-size: 0.88rem;
+    color: var(--texto);
+    cursor: pointer;
+}
+
+.extrato-todas[hidden],
+.extrato-lista[hidden] {
+    display: none;
+}
+
+.extrato-todas input,
+.extrato-marcar {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--cor-selecao);
+    cursor: pointer;
+}
+
+.extrato-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 50vh;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.extrato-item {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 190px 120px;
+    grid-template-areas:
+        "marcar descricao categoria valor"
+        "marcar data      nota      nota";
+    align-items: center;
+    gap: 2px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    background-color: var(--superficie);
+}
+
+.extrato-item:has(.extrato-marcar:not(:checked)) {
+    background-color: var(--destaque-fundo);
+}
+
+.extrato-marcar { grid-area: marcar; }
+.extrato-data { grid-area: data; }
+.extrato-nota { grid-area: nota; }
+
+.extrato-item .extrato-descricao,
+.extrato-item .extrato-categoria {
+    padding: 6px 10px;
+    border-width: 1px;
+    font-size: 0.9rem;
+}
+
+.extrato-item .extrato-descricao { grid-area: descricao; }
+.extrato-item .extrato-categoria { grid-area: categoria; }
+
+.extrato-valor {
+    grid-area: valor;
+    text-align: right;
+    font-size: 0.92rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.extrato-valor.entrada { color: var(--cor-entrada); }
+.extrato-valor.saida { color: var(--cor-saida); }
+
+.extrato-data,
+.extrato-nota {
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+}
+
+.extrato-data {
+    padding-left: 11px;
+}
+
+.extrato-nota {
+    color: var(--cor-hoje);
+}
+
+@media (max-width: 640px) {
+    .extrato-item {
+        grid-template-columns: 18px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "marcar descricao descricao"
+            "marcar data      valor"
+            "marcar categoria categoria"
+            "marcar nota      nota";
+        gap: 6px 10px;
+    }
+}

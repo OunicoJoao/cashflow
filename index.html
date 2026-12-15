@@ -30,6 +30,7 @@
     <script src="js/notas.js" defer></script>
     <script src="js/editor-notas.js" defer></script>
     <script src="js/calculadora.js" defer></script>
+    <script src="js/extrato.js" defer></script>
     <script src="js/pwa.js" defer></script>
     <script src="js/app.js" defer></script>
 </head>
@@ -118,10 +119,22 @@
                                 <small>Junta um arquivo do CashFlow aos seus dados ou substitui</small>
                             </span>
                         </button>
+                        <button type="button" id="btn-importar-extrato" class="menu-item">
+                            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M3 10l9-6 9 6"/><path d="M5 10v8"/><path d="M10 10v8"/><path d="M14 10v8"/><path d="M19 10v8"/><path d="M3 21h18"/>
+                            </svg>
+                            <span>
+                                Importar extrato do banco
+                                <small>Lê o arquivo OFX ou CSV do banco. Você confere tudo antes de entrar</small>
+                            </span>
+                        </button>
                     </div>
 
                     <!-- Escondido: aberto pelo botão "Importar dados" -->
                     <input type="file" id="arquivo-importar" accept=".json,application/json" hidden>
+                    <!-- Muitos tipos porque, no celular, cada aparelho chama o OFX e o CSV de um jeito -->
+                    <input type="file" id="arquivo-extrato" hidden
+                           accept=".ofx,.csv,text/csv,text/comma-separated-values,text/plain,application/x-ofx,application/vnd.ms-excel,application/octet-stream">
                 </div>
             </div>
 
@@ -448,7 +461,7 @@
             <section class="historico-container">
                 <div class="historico-cabecalho">
                     <h2>Histórico</h2>
-                    <!-- Limpar tudo: apaga todas as movimentações (pede confirmação) -->
+                    <!-- Limpar tudo: apaga todas as movimentações e categorias (pede confirmação) -->
                     <button type="button" id="btn-limpar-tudo" class="btn-limpar" hidden>Limpar tudo</button>
                 </div>
 
@@ -967,6 +980,30 @@
     </dialog>
 
     <!-- Editar ou excluir uma movimentação recorrente: só esta ou esta e as próximas -->
+    <dialog id="dialogo-extrato" class="dialogo dialogo-extrato" aria-labelledby="titulo-extrato">
+        <form id="form-extrato" class="dialogo-conteudo" novalidate>
+            <div class="limites-topo">
+                <div>
+                    <h2 id="titulo-extrato">Importar extrato</h2>
+                    <p id="extrato-resumo" class="dialogo-texto"></p>
+                </div>
+                <button type="button" class="btn-acao btn-x" data-fechar aria-label="Fechar" title="Fechar">×</button>
+            </div>
+
+            <label id="extrato-todas-grupo" class="extrato-todas">
+                <input type="checkbox" id="extrato-todas">
+                <span id="extrato-contagem" aria-live="polite"></span>
+            </label>
+            <!--Uma linha por movimentação do extrato, adicionada via Javascript-->
+            <ul id="extrato-lista" class="extrato-lista"></ul>
+
+            <p id="extrato-erro" class="mensagem-erro" role="alert" hidden></p>
+            <div class="dialogo-botoes">
+                <button type="button" class="btn-cancelar" data-fechar>Cancelar</button>
+                <button type="submit" id="btn-confirmar-extrato">Importar</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="dialogo-limites" class="dialogo dialogo-pequeno" aria-labelledby="titulo-dialogo-limites">
         <form id="form-limites" class="dialogo-conteudo" novalidate>
             <div class="limites-topo">
