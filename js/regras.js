@@ -27,7 +27,7 @@
  *   ajuste = { inicio, fim, quantidade }: só existe na movimentação "Ajuste de saldo",
  *   criada quando um período é exportado e removido (guarda o resultado daquele período
  *   para o saldo não mudar).
- *   recorrencia = { grupo, parcela, total }: só existe nas movimentações criadas com
+ *   recorrencia = { grupo, parcela, total, parcelada? }: só existe nas movimentações criadas com
  *   "Repetir todo mês" (grupo = id da primeira; parcela 1, 2, 3...; total da série).
  *
  * Contas a pagar (pagamento e vencimento): toda SAÍDA tem também
@@ -213,6 +213,25 @@ const Regras = (function () {
         return null;
     }
 
+    // "Parcelar": a quantidade de vezes e se dá pelo menos um centavo para cada parcela. Erro ou null.
+    function validarParcelamento(total, vezes) {
+        if (!Number.isInteger(vezes) || vezes < LIMITES.REPETICOES_MIN || vezes > LIMITES.REPETICOES_MAX) {
+            return `Informe em quantas vezes: de ${LIMITES.REPETICOES_MIN} a ${LIMITES.REPETICOES_MAX}.`;
+        }
+        if (Math.round(total * 100) < vezes) return `O valor total é pequeno demais para ${vezes} parcelas.`;
+        return null;
+    }
+
+    // Divide o total em parcelas iguais. Os centavos que sobram vão na primeira, para a soma
+    // bater exata: 100 em 3 vezes = [33.34, 33.33, 33.33]
+    function dividirEmParcelas(total, vezes) {
+        const centavos = Math.round(total * 100);
+        const parcela = Math.floor(centavos / vezes);
+        return Array.from({ length: vezes }, (_, indice) => (
+            (indice === 0 ? centavos - parcela * (vezes - 1) : parcela) / 100
+        ));
+    }
+
     // Monta só os campos que são guardados, já limpos
     function normalizarCampos({ tipo, valor, data, descricao, categoria, subcategoria }) {
         const cat = textoLimpo(categoria);
@@ -310,7 +329,8 @@ const Regras = (function () {
             || parcela < 1 || total < parcela) {
             return null;
         }
-        return { grupo, parcela, total };
+        // parcelada: veio de "Parcelar" (um total dividido), e não de "Repetir todo mês"
+        return { grupo, parcela, total, ...(recorrencia.parcelada === true ? { parcelada: true } : {}) };
     }
 
     // ---------- Categorias e subcategorias ----------
@@ -651,8 +671,10 @@ const Regras = (function () {
     // Saídas: opcoes = { paga, hoje }. "Já está paga" vale só para a primeira; a data do
     // pagamento é o vencimento, ou hoje se o vencimento ainda não chegou (paga adiantada).
     // As outras parcelas ficam em aberto.
-    function criarMovimentacoes(dados, id, repeticoes = 1, { paga = false, hoje = "" } = {}) {
+    // opcoes.parcelar: dados.valor é o total da compra, dividido entre as parcelas.
+    function criarMovimentacoes(dados, id, repeticoes = 1, { paga = false, hoje = "", parcelar = false } = {}) {
         const campos = normalizarCampos(dados);
+        const valores = parcelar ? dividirEmParcelas(campos.valor, repeticoes) : null;
         const pagamento = (indice) => {
             if (campos.tipo !== TIPO.SAIDA) return {};
             return paga && indice === 0
@@ -663,9 +685,10 @@ const Regras = (function () {
         return Array.from({ length: repeticoes }, (_, indice) => ({
             id: id + indice,
             ...campos,
+            valor: valores ? valores[indice] : campos.valor,
             data: somarMeses(campos.data, indice),
             ...pagamento(indice),
-            recorrencia: { grupo: id, parcela: indice + 1, total: repeticoes }
+            recorrencia: { grupo: id, parcela: indice + 1, total: repeticoes, ...(parcelar ? { parcelada: true } : {}) }
         }));
     }
 
@@ -695,13 +718,15 @@ const Regras = (function () {
         const campos = normalizarCampos(dados);
         const novoDia = Number(campos.data.slice(8));
         const mudouDia = novoDia !== Number(base.data.slice(8));
+        // Só passa adiante se mudou: as parcelas podem ter valores diferentes (centavos da primeira)
+        const mudouValor = campos.valor !== base.valor;
 
         return editarMovimentacao(lista, id, dados, dataModificacao, hoje).map((mov) => {
             if (!proximas.has(mov.id)) return mov;
             const editada = {
                 ...mov,
                 tipo: campos.tipo,
-                valor: campos.valor,
+                valor: mudouValor ? campos.valor : mov.valor,
                 descricao: campos.descricao,
                 categoria: campos.categoria,
                 subcategoria: campos.subcategoria,
@@ -1524,6 +1549,8 @@ const Regras = (function () {
         dataValida,
         validarMovimentacao,
         validarRepeticoes,
+        validarParcelamento,
+        dividirEmParcelas,
         normalizarMovimentacao,
         normalizarPagamento,
         statusSaida,

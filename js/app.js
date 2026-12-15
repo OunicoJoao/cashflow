@@ -203,6 +203,9 @@ const gerenciadorVazioEl = document.getElementById("gerenciador-vazio");
 const infoSerieEl = document.getElementById("info-serie");
 const opcaoRepetirGrupoEl = document.getElementById("opcao-repetir-grupo");
 const repetirEl = document.getElementById("repetir");
+const parcelarEl = document.getElementById("parcelar");
+const rotuloValorEl = document.getElementById("rotulo-valor");
+const rotuloRepeticoesEl = document.getElementById("rotulo-repeticoes");
 const recorrenciaOpcoesEl = document.getElementById("recorrencia-opcoes");
 const repeticoesEl = document.getElementById("repeticoes");
 const previaRecorrenciaEl = document.getElementById("previa-recorrencia");
@@ -478,7 +481,14 @@ pagaEl.addEventListener("change", () => {
 valorEl.addEventListener("input", formatarCampoValor);
 valorEl.addEventListener("paste", colarValor);
 valorEl.addEventListener("input", atualizarPreviaRecorrencia);
-repetirEl.addEventListener("change", atualizarOpcoesRecorrencia);
+// "Repetir todo mês" e "Parcelar": só uma de cada vez
+[[repetirEl, parcelarEl], [parcelarEl, repetirEl]].forEach(([marcada, outra]) => {
+    marcada.addEventListener("change", () => {
+        if (marcada.checked) outra.checked = false;
+        atualizarOpcoesRecorrencia();
+        atualizarOpcaoPaga();
+    });
+});
 repeticoesEl.addEventListener("input", atualizarPreviaRecorrencia);
 btnCancelarEdicaoEl.addEventListener("click", cancelarEdicao);
 btnLimparTudoEl.addEventListener("click", limparTudo);
@@ -689,17 +699,20 @@ setInterval(() => {
 async function registrarMovimentacao(evento) {
     evento.preventDefault(); // evita recarregar a página
 
-    const criandoSerie = idEmEdicao === null && repetirEl.checked;
+    const parcelar = idEmEdicao === null && parcelarEl.checked;
+    const criandoSerie = parcelar || (idEmEdicao === null && repetirEl.checked);
     const repeticoes = criandoSerie ? Number(repeticoesEl.value) : 1;
-    const erro = Regras.validarMovimentacao(lerFormulario())
-        || (criandoSerie ? Regras.validarRepeticoes(repeticoes) : null);
+    const formulario = lerFormulario();
+    let erro = Regras.validarMovimentacao(formulario);
+    if (!erro && parcelar) erro = Regras.validarParcelamento(formulario.valor, repeticoes);
+    else if (!erro && criandoSerie) erro = Regras.validarRepeticoes(repeticoes);
     if (erro) {
         mostrarErro(erro);
         return;
     }
 
     // Se já existe "Alimentação" e a categoria veio como "alimentação", usa a grafia que já existe
-    const dados = Regras.aplicarGrafiaExistente(movimentacoes, lerFormulario());
+    const dados = Regras.aplicarGrafiaExistente(movimentacoes, formulario);
 
     if (idEmEdicao !== null) {
         await salvarEdicao(dados);
@@ -708,7 +721,7 @@ async function registrarMovimentacao(evento) {
 
     const saida = dados.tipo === TIPO.SAIDA;
     const paga = saida && pagaEl.checked;
-    const novas = Regras.criarMovimentacoes(dados, novoId(), repeticoes, { paga, hoje: hoje() });
+    const novas = Regras.criarMovimentacoes(dados, novoId(), repeticoes, { paga, hoje: hoje(), parcelar });
     if (!salvar(Regras.adicionarMovimentacoes(movimentacoes, novas))) {
         mostrarErro("Não foi possível salvar. Verifique se o navegador permite armazenamento local.");
         return;
@@ -716,7 +729,10 @@ async function registrarMovimentacao(evento) {
 
     sairModoEdicao();
     atualizarTela();
-    if (repeticoes > 1) {
+    if (parcelar) {
+        mostrarAviso(`"${novas[0].descricao}": ${exibirValor(dados.valor)} em ${repeticoes} parcelas, `
+            + `até ${Regras.formatarData(novas[novas.length - 1].data)}${paga ? " (a primeira já paga)" : ""}.`);
+    } else if (repeticoes > 1) {
         const ultima = Regras.formatarData(novas[novas.length - 1].data);
         mostrarAviso(saida
             ? `${repeticoes} saídas registradas, uma por mês, até ${ultima}${paga ? " (a primeira já paga)" : ""}.`
@@ -821,8 +837,19 @@ function limparFormulario() {
 function atualizarOpcoesRecorrencia() {
     const editando = idEmEdicao !== null;
     opcaoRepetirGrupoEl.hidden = editando;
-    recorrenciaOpcoesEl.hidden = editando || !repetirEl.checked;
+    const parcelar = !editando && parcelarEl.checked;
+    recorrenciaOpcoesEl.hidden = editando || !(repetirEl.checked || parcelar);
+    rotuloValorEl.textContent = parcelar ? "Valor total (R$)" : "Valor (R$)";
+    rotuloRepeticoesEl.textContent = parcelar ? "Em quantas vezes" : "Quantas vezes (contando esta)";
     atualizarPreviaRecorrencia();
+}
+
+// "10x de R$ 120,00" ou, quando sobram centavos, "1ª de R$ 33,34 + 2x de R$ 33,33"
+function textoDasParcelas(valores) {
+    const [primeira, ...outras] = valores;
+    return primeira === outras[0]
+        ? `${valores.length}x de ${exibirValor(primeira)}`
+        : `1ª de ${exibirValor(primeira)} + ${outras.length}x de ${exibirValor(outras[0])}`;
 }
 
 // "12 movimentações de R$ 100,00, todo dia 10" / "De 10/11/2026 a 10/10/2027 · Total: R$ 1.200,00"
@@ -838,17 +865,25 @@ function atualizarPreviaRecorrencia() {
         return;
     }
 
+    const parcelar = parcelarEl.checked;
+    const erroDasParcelas = parcelar && valor > 0 ? Regras.validarParcelamento(valor, repeticoes) : null;
+    if (erroDasParcelas) {
+        previaRecorrenciaEl.replaceChildren(criarLinhaDeTexto([erroDasParcelas]));
+        return;
+    }
+
     const resumo = Regras.resumirRecorrencia(dataEl.value, valor > 0 ? valor : 0, repeticoes);
+    let oQue = `${repeticoes} ${parcelar ? "parcelas" : "movimentações"}`;
+    if (valor > 0) {
+        oQue = parcelar
+            ? textoDasParcelas(Regras.dividirEmParcelas(valor, repeticoes))
+            : `${oQue} de ${exibirValor(Regras.arredondarCentavos(valor))}`;
+    }
     const linhas = [
-        criarLinhaDeTexto([
-            valor > 0
-                ? `${repeticoes} movimentações de ${exibirValor(Regras.arredondarCentavos(valor))}`
-                : `${repeticoes} movimentações`,
-            `todo dia ${resumo.dia}`
-        ]),
+        criarLinhaDeTexto([oQue, `todo dia ${resumo.dia}`]),
         criarLinhaDeTexto([
             `De ${Regras.formatarData(resumo.primeira)} a ${Regras.formatarData(resumo.ultima)}`,
-            ...(valor > 0 ? [`Total: ${exibirValor(resumo.total)}`] : [])
+            ...(valor > 0 ? [`Total: ${exibirValor(parcelar ? valor : resumo.total)}`] : [])
         ])
     ];
     if (resumo.ajustaFimDoMes) {
@@ -974,11 +1009,12 @@ function situacaoCurta(mov) {
 
 // acao: "editar" ou "excluir". Devolve "uma", "serie" ou null (cancelou).
 function perguntarEscopoDaSerie(acao, mov, proximas) {
-    const { parcela, total } = mov.recorrencia;
+    const { parcela, total, parcelada } = mov.recorrencia;
+    const oQue = parcelada ? "compra parcelada" : "movimentação recorrente";
     const ultima = proximas.reduce((maior, item) => (item.data > maior.data ? item : maior), proximas[0]);
     const excluir = acao === "excluir";
 
-    tituloSerieEl.textContent = excluir ? "Excluir movimentação recorrente" : "Salvar movimentação recorrente";
+    tituloSerieEl.textContent = `${excluir ? "Excluir" : "Salvar"} ${oQue}`;
     serieTextoEl.textContent = `"${mov.descricao}" é a parcela ${parcela} de ${total}. `
         + `${excluir ? "O que excluir?" : "Onde aplicar as alterações?"}`;
     serieUmaTextoEl.textContent = `${excluir ? "Exclui" : "Muda"} só a de ${Regras.formatarData(mov.data)}.`;
@@ -1005,12 +1041,15 @@ function atualizarOpcaoPaga() {
     const editando = idEmEdicao !== null;
     const dataOk = Regras.dataValida(dataEl.value);
 
-    rotuloDataEl.textContent = saida ? "Vencimento" : "Data";
+    const parcelar = !editando && parcelarEl.checked;
+    const emSerie = parcelar || (!editando && repetirEl.checked);
+
+    rotuloDataEl.textContent = (saida ? "Vencimento" : "Data") + (parcelar ? " da 1ª parcela" : "");
     opcaoPagaGrupoEl.hidden = !saida;
     if (saida && !editando && !pagaTocada && dataOk) pagaEl.checked = dataEl.value <= hoje();
 
     if (!editando) {
-        textoPagaEl.textContent = "Já está paga";
+        textoPagaEl.textContent = emSerie ? "A primeira já está paga" : "Já está paga";
         detalhePagaEl.textContent = pagaEl.checked
             ? (dataOk && dataEl.value > hoje()
                 ? "Paga adiantada: sai do saldo hoje."
@@ -1047,6 +1086,7 @@ function iniciarEdicao(id) {
     categoriaEl.value = mov.categoria;
     subcategoriaEl.value = mov.subcategoria;
     repetirEl.checked = false;
+    parcelarEl.checked = false;
 
     // Pagamento: na edição a caixa mostra a situação atual e não muda sozinha
     pagaEl.checked = mov.tipo === TIPO.SAIDA && mov.pago === true;
@@ -1059,7 +1099,7 @@ function iniciarEdicao(id) {
     if (mov.recorrencia) {
         infoSerieEl.replaceChildren(
             criarIcone(ICONE.repetir),
-            `Parcela ${mov.recorrencia.parcela} de ${mov.recorrencia.total} de uma movimentação recorrente`
+            `Parcela ${mov.recorrencia.parcela} de ${mov.recorrencia.total} de uma ${mov.recorrencia.parcelada ? "compra parcelada" : "movimentação recorrente"}`
         );
     }
     infoSerieEl.hidden = !mov.recorrencia;
@@ -2250,7 +2290,7 @@ function criarItemHistorico(mov) {
     if (mov.recorrencia) {
         const selo = document.createElement("span");
         selo.classList.add("selo-parcela");
-        selo.title = `Parcela ${mov.recorrencia.parcela} de ${mov.recorrencia.total} (repete todo mês)`;
+        selo.title = `Parcela ${mov.recorrencia.parcela} de ${mov.recorrencia.total} (${mov.recorrencia.parcelada ? "compra parcelada" : "repete todo mês"})`;
         selo.append(criarIcone(ICONE.repetir), Regras.rotuloParcela(mov));
         detalhe.append(" · ", selo);
     }
