@@ -3786,6 +3786,16 @@ button[type="submit"]:active {
     border-radius: 12px;
     background-color: var(--superficie);
     box-shadow: var(--sombra-item);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Sobe e ganha contorno; a faixa da esquerda mantém a cor da classificação */
+.agenda-evento:hover {
+    border-top-color: var(--destaque);
+    border-right-color: var(--destaque);
+    border-bottom-color: var(--destaque);
+    box-shadow: var(--sombra-item-hover);
+    transform: translateY(-3px);
 }
 
 .agenda-evento.importante { border-left-color: var(--prio-importante); }
@@ -4022,6 +4032,10 @@ button[type="submit"]:active {
     background-color: var(--paga-fundo);
 }
 
+.agenda-evento.concluido:hover {
+    border-color: var(--cor-paga);
+}
+
 .agenda-evento.concluido .btn-concluir {
     border-color: var(--cor-paga);
     background-color: var(--cor-paga);
@@ -4198,6 +4212,12 @@ button[type="submit"]:active {
 .nota-card {
     position: relative;
     min-width: 0;
+    transition: transform 0.2s ease;
+}
+
+/* No card inteiro, para o × subir junto */
+.nota-card:hover {
+    transform: translateY(-3px);
 }
 
 .nota-card-abrir {
@@ -4220,7 +4240,7 @@ button[type="submit"]:active {
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.nota-card-abrir:hover {
+.nota-card:hover .nota-card-abrir {
     border-color: var(--destaque);
     box-shadow: var(--sombra-item-hover);
 }
