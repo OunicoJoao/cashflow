@@ -896,8 +896,20 @@ const Regras = (function () {
             dataInicio: filtros.dataInicio ?? "",
             dataFim: filtros.dataFim ?? "",
             quando: filtros.quando ?? FILTRO_TODOS.QUANDO,
-            situacao: filtros.situacao ?? FILTRO_TODOS.SITUACAO
+            situacao: filtros.situacao ?? FILTRO_TODOS.SITUACAO,
+            texto: textoLimpo(filtros.texto)
         };
+    }
+
+    // "Açaí" -> "acai": a busca não diferencia acentos nem maiúsculas
+    function paraBusca(texto) {
+        return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    // Todas as palavras precisam aparecer na descrição, na categoria ou na subcategoria, em qualquer ordem
+    function passaNaBusca(mov, palavras) {
+        const conteudo = paraBusca([mov.descricao, mov.categoria, mov.subcategoria].filter(Boolean).join(" "));
+        return palavras.every((palavra) => conteudo.includes(palavra));
     }
 
     // Filtro "Situação": qualquer valor diferente de "todas" mostra só saídas
@@ -941,12 +953,14 @@ const Regras = (function () {
     // e "Situação" (em aberto / atrasadas / pagas)
     function filtrarMovimentacoes(lista, filtros, hoje = "") {
         const completos = completarFiltros(filtros);
-        return lista.filter((mov) => passaNosFiltros(mov, completos, hoje));
+        const palavras = paraBusca(completos.texto).split(/\s+/).filter(Boolean);
+        return lista.filter((mov) => passaNosFiltros(mov, completos, hoje) && passaNaBusca(mov, palavras));
     }
 
     function filtroAtivo(filtros) {
-        const { tipo, mes, categoria, subcategoria, dataInicio, dataFim, quando, situacao } = completarFiltros(filtros);
-        return tipo !== FILTRO_TODOS.TIPO
+        const { tipo, mes, categoria, subcategoria, dataInicio, dataFim, quando, situacao, texto } = completarFiltros(filtros);
+        return Boolean(texto)
+            || tipo !== FILTRO_TODOS.TIPO
             || quando !== FILTRO_TODOS.QUANDO
             || situacao !== FILTRO_TODOS.SITUACAO
             || mes !== FILTRO_TODOS.MES

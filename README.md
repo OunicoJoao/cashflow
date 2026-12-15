@@ -12,7 +12,7 @@ O CashFlow funciona no computador e no celular, **sem cadastro e sem login**. Tu
 - Registrar **entradas e saídas**, com categoria e subcategoria
 - Ver o **saldo atual**, o saldo previsto e o próximo vencimento
 - **Repetir todo mês** o que é fixo, como aluguel, salário e assinaturas
-- Filtrar o histórico por tipo, situação, mês, categoria ou período
+- **Buscar** no histórico pelo nome ou pela categoria e filtrar por tipo, situação, mês ou período
 
 ### Não esquecer das contas
 - Cada saída tem um vencimento e pode estar **paga** ou **em aberto**

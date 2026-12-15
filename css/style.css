@@ -715,6 +715,62 @@ h2 {
 }
 
 /* Filtros do histórico */
+/* Busca do histórico: lupa dentro do campo */
+.busca {
+    position: relative;
+    margin-bottom: 12px;
+}
+
+.busca .icone {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    width: 18px;
+    height: 18px;
+    color: var(--texto-suave);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.busca input {
+    width: 100%;
+    padding: 11px 46px 11px 42px;
+    border: 2px solid var(--borda);
+    border-radius: 8px;
+    background-color: var(--superficie);
+    color: var(--texto);
+    font-family: inherit;
+    font-size: 1rem;
+    transition: all 0.2s ease;
+}
+
+/* O × do navegador sai: o do app fica igual em qualquer aparelho */
+.busca input::-webkit-search-cancel-button {
+    appearance: none;
+}
+
+.busca .btn-x {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+}
+
+.busca input:hover {
+    border-color: var(--borda-hover);
+}
+
+.busca input:focus {
+    border-color: var(--foco-borda);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--foco-anel);
+}
+
+/* A cada letra digitada a lista é refeita: aparece direto, sem deslizar */
+.movimentacao.sem-animacao {
+    animation: none;
+}
+
 .filtros {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -4539,19 +4595,19 @@ button[type="submit"]:active {
     color: var(--texto-forte);
 }
 
-.calculadora-fechar {
+.btn-x {
     font-size: 1.4rem;
     color: var(--texto-suave);
 }
 
-.calculadora-fechar:hover,
-.calculadora-fechar:focus-visible {
+.btn-x:hover,
+.btn-x:focus-visible {
     background-color: var(--destaque-fundo);
     color: var(--texto-forte);
     outline: none;
 }
 
-.calculadora-fechar:focus-visible {
+.btn-x:focus-visible {
     box-shadow: 0 0 0 3px var(--foco-anel);
 }
 

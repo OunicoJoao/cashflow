@@ -150,6 +150,9 @@ const historicoVazioEl = document.getElementById("historico-vazio");
 const totalFiltradoEl = document.getElementById("total-filtrado");
 const btnLimparTudoEl = document.getElementById("btn-limpar-tudo");
 const filtrosEl = document.getElementById("filtros");
+const buscaGrupoEl = document.getElementById("busca-grupo");
+const buscaEl = document.getElementById("busca");
+const btnLimparBuscaEl = document.getElementById("btn-limpar-busca");
 const filtroTipoEl = document.getElementById("filtro-tipo");
 const filtroQuandoEl = document.getElementById("filtro-quando");
 const filtroSituacaoEl = document.getElementById("filtro-situacao");
@@ -470,6 +473,16 @@ btnCancelarEdicaoEl.addEventListener("click", cancelarEdicao);
 btnLimparTudoEl.addEventListener("click", limparTudo);
 
 // Filtros: trocar qualquer um volta a lista para as primeiras 30
+buscaEl.addEventListener("input", () => {
+    atualizarHistoricoDoInicio();
+    // A lista muda a cada letra: sem a animação de entrada, que ficaria piscando
+    listaEl.querySelectorAll(".movimentacao").forEach((li) => li.classList.add("sem-animacao"));
+});
+btnLimparBuscaEl.addEventListener("click", () => {
+    buscaEl.value = "";
+    atualizarHistoricoDoInicio();
+    buscaEl.focus();
+});
 filtroTipoEl.addEventListener("change", atualizarHistoricoDoInicio);
 filtroQuandoEl.addEventListener("change", atualizarHistoricoDoInicio);
 filtroSituacaoEl.addEventListener("change", atualizarHistoricoDoInicio);
@@ -1758,6 +1771,8 @@ function atualizarHistorico() {
 
     const temMovimentacoes = movimentacoes.length > 0;
     filtrosEl.hidden = !temMovimentacoes;
+    buscaGrupoEl.hidden = !temMovimentacoes;
+    btnLimparBuscaEl.hidden = !buscaEl.value;
     btnLimparTudoEl.hidden = !temMovimentacoes;
 
     const filtros = lerFiltros();
@@ -1853,6 +1868,7 @@ function atualizarAcoesFiltro() {
 // O que está filtrado, em partes: ["Novembro de 2026", "Situação: Atrasadas", "Categoria: Casa › Luz"]
 function descreverFiltroAtual() {
     const partes = [periodo ? textoPeriodo(periodo) : Regras.formatarMes(mesVisao)];
+    if (buscaEl.value.trim()) partes.push(`Busca: "${buscaEl.value.trim()}"`);
     if (filtroTipoEl.value !== FILTRO_TODOS.TIPO) partes.push(`Tipo: ${filtroTipoEl.selectedOptions[0].textContent}`);
     if (filtroSituacaoEl.value !== FILTRO_TODOS.SITUACAO) {
         partes.push(`Situação: ${filtroSituacaoEl.selectedOptions[0].textContent}`);
@@ -1990,11 +2006,18 @@ function mensagemHistoricoVazio(temMovimentacoes, filtros) {
     const soSituacao = !Regras.filtroAtivo({ ...filtrosSemPeriodo(filtros), situacao: FILTRO_TODOS.SITUACAO });
     if (soSituacao && filtros.situacao === FILTRO_SITUACAO.ATRASADAS) return "Nenhuma conta atrasada. Tudo em dia!";
     if (soSituacao && filtros.situacao === FILTRO_SITUACAO.EM_ABERTO) return "Nenhuma conta a pagar.";
+    const busca = buscaEl.value.trim();
+    if (busca) {
+        const onde = visao !== VISAO.MENSAL ? "" : ` em ${periodo ? textoPeriodo(periodo) : Regras.formatarMes(mesVisao)}`;
+        const outrosFiltros = Regras.filtroAtivo({ ...filtrosSemPeriodo(filtros), texto: "" });
+        return `Nada encontrado para "${busca}"${onde}${outrosFiltros ? " com esses filtros" : ""}.`;
+    }
     return "Nenhuma movimentação encontrada com esses filtros.";
 }
 
 function lerFiltros() {
     const filtros = {
+        texto: buscaEl.value,
         tipo: filtroTipoEl.value,
         situacao: filtroSituacaoEl.value,
         // "Quando" só existe na visão geral
@@ -2147,6 +2170,7 @@ function limparFiltros() {
 }
 
 function resetarFiltros() {
+    buscaEl.value = "";
     filtroTipoEl.value = FILTRO_TODOS.TIPO;
     filtroSituacaoEl.value = FILTRO_TODOS.SITUACAO;
     filtroQuandoEl.value = FILTRO_TODOS.QUANDO;

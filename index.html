@@ -170,7 +170,7 @@
                 <div id="calculadora-painel" class="calculadora-painel" role="group" aria-label="Calculadora" hidden>
                     <div class="calculadora-cabecalho">
                         <strong>Calculadora</strong>
-                        <button type="button" id="btn-fechar-calculadora" class="btn-acao calculadora-fechar"
+                        <button type="button" id="btn-fechar-calculadora" class="btn-acao btn-x"
                                 aria-label="Fechar calculadora" title="Fechar">×</button>
                     </div>
 
@@ -439,6 +439,14 @@
                     <h2>Histórico</h2>
                     <!-- Limpar tudo: apaga todas as movimentações (pede confirmação) -->
                     <button type="button" id="btn-limpar-tudo" class="btn-limpar" hidden>Limpar tudo</button>
+                </div>
+
+                <!-- Busca: descrição, categoria ou subcategoria. Combina com os filtros abaixo -->
+                <div id="busca-grupo" class="busca" hidden>
+                    <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+                    <input type="search" id="busca" placeholder="Buscar por descrição ou categoria"
+                           aria-label="Buscar no histórico" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                    <button type="button" id="btn-limpar-busca" class="btn-acao btn-x" aria-label="Limpar a busca" title="Limpar a busca" hidden>×</button>
                 </div>
 
                 <!-- Filtros do histórico (não alteram o saldo, só o que aparece na lista) -->
