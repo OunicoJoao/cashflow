@@ -30,7 +30,7 @@
  * - O acesso aos dados fica em storage.js.
  */
 
-/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Calculadora, Extrato, Recursos, Pwa, Armazenamento */
+/* global Regras, Relatorios, Graficos, Agenda, Notas, EditorNotas, Calculadora, Extrato, Recursos, Arrastar, Pwa, Armazenamento */
 
 // ---------- Constantes ----------
 
@@ -708,6 +708,13 @@ agendaVisoesEl.addEventListener("click", (evento) => {
 });
 btnNovoEventoEl.addEventListener("click", () => abrirEvento({ data: dataAgenda }));
 agendaConteudoEl.addEventListener("click", tratarCliqueNaAgenda);
+// Arrastar um evento para outro dia, no mês ou na semana
+Arrastar.iniciar(agendaConteudoEl, {
+    item: '.agenda-chip[data-acao="editar-evento"]',
+    alvo: ".agenda-celula, .agenda-coluna",
+    pode: podeArrastarEventos,
+    aoSoltar: (chip, dia) => mudarDiaDoEvento(Number(chip.dataset.id), dia.dataset.data)
+});
 btnSelecionarEventosEl.addEventListener("click", () => mudarSelecaoDeEventos(new Set()));
 btnCancelarEventosEl.addEventListener("click", () => mudarSelecaoDeEventos(null));
 btnSelecionarTelaEl.addEventListener("click", selecionarEventosDaTela);
@@ -1017,22 +1024,36 @@ function atualizarPreviaRecorrencia() {
     previaRecorrenciaEl.replaceChildren(...linhas);
 }
 
+// Perguntas abertas: diálogo -> função que encerra a pergunta
+const perguntasAbertas = new WeakMap();
+
 // Abre o diálogo e espera a resposta: o que "lerResposta" devolver ao confirmar,
 // ou null se a pessoa cancelar (botão Cancelar, Esc)
 function esperarResposta(dialogo, form, lerResposta) {
+    // Reaberto antes de a pergunta anterior terminar: ela termina agora, sem resposta
+    perguntasAbertas.get(dialogo)?.();
     return new Promise((resolver) => {
         let resposta = null;
+        const encerrar = () => {
+            form.removeEventListener("submit", aoConfirmar);
+            dialogo.removeEventListener("close", aoFechar);
+            perguntasAbertas.delete(dialogo);
+            resolver(resposta);
+        };
         const aoConfirmar = (evento) => {
             evento.preventDefault();
             resposta = lerResposta();
             dialogo.close();
+            encerrar();
+        };
+        // O aviso de "fechou" chega atrasado: com o diálogo aberto, é de uma pergunta anterior
+        const aoFechar = () => {
+            if (!dialogo.open) encerrar();
         };
         form.addEventListener("submit", aoConfirmar);
-        dialogo.addEventListener("close", () => {
-            form.removeEventListener("submit", aoConfirmar);
-            resolver(resposta);
-        }, { once: true });
-        dialogo.showModal();
+        dialogo.addEventListener("close", aoFechar);
+        perguntasAbertas.set(dialogo, encerrar);
+        if (!dialogo.open) dialogo.showModal();
     });
 }
 
@@ -1154,7 +1175,7 @@ function perguntarEscopoDaSerie(acao, mov, proximas) {
 // O mesmo, para os eventos da agenda que se repetem
 function perguntarEscopoDoEvento(acao, evento, proximos) {
     const ultima = proximos.reduce((maior, item) => (item.data > maior ? item.data : maior), proximos[0].data);
-    const verbo = acao === "excluir" ? "Exclui" : "Muda";
+    const verbo = { excluir: "Exclui", mover: "Move" }[acao] || "Muda";
     return abrirEscopoDaSerie(acao, {
         oQue: "evento que se repete",
         texto: `"${evento.titulo}" é o evento ${evento.serie.numero} de ${evento.serie.total}.`,
@@ -1168,15 +1189,18 @@ function perguntarEscopoDoEvento(acao, evento, proximos) {
 
 // Devolve "uma", "serie" ou null (cancelou)
 function abrirEscopoDaSerie(acao, { oQue, texto, rotuloUma, uma, rotuloTodas, todas }) {
-    const excluir = acao === "excluir";
-    tituloSerieEl.textContent = `${excluir ? "Excluir" : "Salvar"} ${oQue}`;
-    serieTextoEl.textContent = `${texto} ${excluir ? "O que excluir?" : "Onde aplicar as alterações?"}`;
+    const [botao, pergunta] = {
+        excluir: ["Excluir", "O que excluir?"],
+        mover: ["Mover", "O que mover?"]
+    }[acao] || ["Salvar", "Onde aplicar as alterações?"];
+    tituloSerieEl.textContent = `${botao} ${oQue}`;
+    serieTextoEl.textContent = `${texto} ${pergunta}`;
     serieUmaRotuloEl.textContent = rotuloUma;
     serieUmaTextoEl.textContent = uma;
     serieTodasRotuloEl.textContent = rotuloTodas;
     serieTodasTextoEl.textContent = todas;
-    btnConfirmarSerieEl.textContent = excluir ? "Excluir" : "Salvar";
-    btnConfirmarSerieEl.classList.toggle("perigo", excluir);
+    btnConfirmarSerieEl.textContent = botao;
+    btnConfirmarSerieEl.classList.toggle("perigo", acao === "excluir");
     formSerieEl.querySelector('input[name="escopo-serie"][value="uma"]').checked = true;
 
     return esperarResposta(dialogoSerieEl, formSerieEl,
@@ -4767,7 +4791,12 @@ function criarChipEvento(evento) {
     botao.dataset.id = evento.id;
     botao.textContent = evento.titulo;
     const nome = `${Agenda.NOME_PRIORIDADE[evento.prioridade]}${evento.concluido ? ", concluído" : ""}`;
-    botao.title = [`${evento.titulo} (${nome})`, evento.serie && textoDaSerie(evento.serie), evento.descricao].filter(Boolean).join("\n");
+    botao.title = [
+        `${evento.titulo} (${nome})`,
+        evento.serie && textoDaSerie(evento.serie),
+        evento.descricao,
+        !eventosSelecionados && podeArrastarEventos() && "Arraste para mudar de dia"
+    ].filter(Boolean).join("\n");
     botao.setAttribute("aria-label", `${evento.titulo}, ${nome.toLowerCase()}. ${eventosSelecionados ? "Selecionar" : "Abrir evento"}`);
     if (eventosSelecionados) marcarSelecao(botao, botao, evento.id);
     return botao;
@@ -4853,6 +4882,7 @@ function desenharSemanaAgenda(eventosPorDia, movimentacoesPorDia) {
     Agenda.diasDaSemana(dataAgenda).forEach((data) => {
         const coluna = document.createElement("div");
         coluna.className = "agenda-coluna";
+        coluna.dataset.data = data;
         classesDoDia(coluna, data);
 
         const cabecalho = document.createElement("div");
@@ -5004,6 +5034,43 @@ function desenharDiaAgenda(doDia, movs) {
     });
     partes.push(lista);
     return partes;
+}
+
+// ---------- Agenda: arrastar para outro dia ----------
+
+// No mês do celular os eventos são bolinhas, pequenas demais para arrastar
+function podeArrastarEventos() {
+    return !(telaEstreita.matches && visaoAgenda === Agenda.VISAO.MES);
+}
+
+// Muda só a data. Se o evento se repete, os próximos podem acompanhar.
+async function mudarDiaDoEvento(id, data) {
+    const alvo = eventos.find((item) => item.id === id);
+    if (!alvo || alvo.data === data) return;
+
+    const proximos = Agenda.proximosDaSerie(eventos, id);
+    let escopo = "uma";
+    if (proximos.length > 0) {
+        escopo = await perguntarEscopoDoEvento("mover", alvo, proximos);
+        if (!escopo) return;
+    }
+
+    const antes = fotografarDados();
+    const dados = { titulo: alvo.titulo, descricao: alvo.descricao, prioridade: alvo.prioridade, data };
+    const quando = new Date().toISOString();
+    const novaLista = escopo === "serie"
+        ? Agenda.editarSerie(eventos, id, dados, quando)
+        : Agenda.editarEvento(eventos, id, dados, quando);
+    if (!Armazenamento.salvarEventos(novaLista)) {
+        mostrarAviso("Não foi possível salvar. Verifique se o navegador permite armazenamento local.", "erro");
+        return;
+    }
+    eventos = novaLista;
+    atualizarAgenda();
+    agendaConteudoEl.querySelector(`.agenda-chip[data-id="${id}"]`)?.focus({ preventScroll: true });
+    mostrarAvisoComDesfazer(escopo === "serie"
+        ? `"${alvo.titulo}" e mais ${textoQuantidade(proximos.length, "evento movido", "eventos movidos")}.`
+        : `"${alvo.titulo}" foi para ${Regras.formatarData(data)}.`, antes);
 }
 
 // ---------- Agenda: excluir vários e limpar ----------
